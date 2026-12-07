@@ -1,14 +1,24 @@
 import TaskCard from './TaskCard';
 
-function TaskList({ tasks, onToggleComplete, onDeleteTask }) {
+function TaskList({
+  tasks,
+  onToggleComplete,
+  onDeleteTask,
+  onEditTask,
+  editingTaskId
+}) {
+  const taskList = Array.isArray(tasks) ? tasks : [];
+
   return (
     <div className="task-list-grid">
-      {tasks.map(task => (
+      {taskList.map((task) => (
         <TaskCard
           key={task.id}
           task={task}
           onToggleComplete={onToggleComplete}
           onDeleteTask={onDeleteTask}
+          onEditTask={onEditTask}
+          isEditing={editingTaskId === task.id}
         />
       ))}
     </div>

@@ -1,10 +1,18 @@
-function TaskCard({ task, onToggleComplete, onDeleteTask }) {
-  let priorityClass = 'priority-low';
-  if (task.priority === 'High') {
-    priorityClass = 'priority-high';
-  } else if (task.priority === 'Medium') {
-    priorityClass = 'priority-medium';
-  }
+import '../../pages/Tasks/Tasks.css';
+
+function TaskCard({
+  task,
+  onToggleComplete,
+  onDeleteTask,
+  onEditTask,
+  isEditing
+}) {
+  const priorityClass =
+    task.priority === 'High'
+      ? 'priority-high'
+      : task.priority === 'Medium'
+      ? 'priority-medium'
+      : 'priority-low';
 
   let deadlineLabel = 'Upcoming';
   let deadlineClass = 'deadline-upcoming';
@@ -17,30 +25,62 @@ function TaskCard({ task, onToggleComplete, onDeleteTask }) {
     today.setHours(0, 0, 0, 0);
 
     const parts = task.dueDate.split('-');
-    const due = new Date(parts[0], parts[1] - 1, parts[2]);
+    if (parts.length === 3) {
+      const due = new Date(Number(parts[0]), Number(parts[1]) - 1, Number(parts[2]));
+      if (!Number.isNaN(due.getTime())) {
+        due.setHours(0, 0, 0, 0);
+        const difference = Math.round((due.getTime() - today.getTime()) / (1000 * 60 * 60 * 24));
 
-    const diffTime = due - today;
-    const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+        if (difference < 0) {
+          deadlineLabel = 'OVERDUE';
+          deadlineClass = 'deadline-overdue';
+        } else if (difference === 0) {
+          deadlineLabel = 'DUE TODAY';
+          deadlineClass = 'deadline-today';
+        } else if (difference <= 3) {
+          deadlineLabel = 'DUE SOON';
+          deadlineClass = 'deadline-soon';
+        }
+      }
+    }
+  }
 
-    if (diffDays < 0) {
-      deadlineLabel = 'OVERDUE';
-      deadlineClass = 'deadline-overdue';
-    } else if (diffDays === 0) {
-      deadlineLabel = 'DUE TODAY';
-      deadlineClass = 'deadline-today';
-    } else if (diffDays <= 3) {
-      deadlineLabel = 'DUE SOON';
-      deadlineClass = 'deadline-soon';
+  let linkedDocument = null;
+  if (task.documentId) {
+    try {
+      const saved = localStorage.getItem('lifeadmin_documents');
+      const docs = saved ? JSON.parse(saved) : [];
+      if (Array.isArray(docs)) {
+        linkedDocument = docs.find((d) => String(d.id) === String(task.documentId)) || null;
+      }
+    } catch {
+      linkedDocument = null;
     }
   }
 
   return (
-    <article className={`task-card ${task.completed ? 'completed' : ''}`}>
+    <article
+      className={`task-card ${task.completed ? 'completed' : ''} ${
+        isEditing ? 'task-card-editing' : ''
+      }`}
+    >
       <div className="task-card-header">
         <h4 className="task-title">{task.title}</h4>
+
         <div className="task-badges-group">
-          <span className={`task-badge ${priorityClass}`}>{task.priority}</span>
-          <span className={`task-badge ${deadlineClass}`}>{deadlineLabel}</span>
+          {isEditing && (
+            <span className="task-badge priority-medium task-editing-badge">
+              Editing
+            </span>
+          )}
+
+          <span className={`task-badge ${priorityClass}`}>
+            {task.priority}
+          </span>
+
+          <span className={`task-badge ${deadlineClass}`}>
+            {deadlineLabel}
+          </span>
         </div>
       </div>
 
@@ -49,33 +89,90 @@ function TaskCard({ task, onToggleComplete, onDeleteTask }) {
           <span className="detail-label">Category</span>
           <span className="detail-value">{task.category}</span>
         </div>
+
         <div className="task-detail-item">
           <span className="detail-label">Due Date</span>
-          <span className="detail-value">{task.dueDate}</span>
+          <span className="detail-value">
+            {task.dueDate || 'No Due Date'}
+          </span>
         </div>
+
+        {linkedDocument && (
+          <div className="task-detail-item" style={{ gridColumn: 'span 2' }}>
+            <span className="detail-label">Attached Document</span>
+            <span
+              className="detail-value"
+              style={{
+                color: '#1e40af',
+                backgroundColor: '#eff6ff',
+                padding: '2px 8px',
+                borderRadius: '4px',
+                fontSize: '11px',
+                fontWeight: 600,
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '4px',
+                width: 'fit-content',
+                marginTop: '2px'
+              }}
+              title="Document linked to this task"
+            >
+              📄 {linkedDocument.name} ({linkedDocument.type})
+            </span>
+          </div>
+        )}
       </div>
 
-      {(onToggleComplete || onDeleteTask) && (
+      {(onToggleComplete || onDeleteTask || onEditTask) && (
         <div className="task-card-actions">
-          {onDeleteTask && (
-            <button
-              type="button"
-              className="btn-task-delete"
-              onClick={() => onDeleteTask(task.id)}
-            >
-              Delete
-            </button>
-          )}
-
           {onToggleComplete && (
             <button
               type="button"
-              className={`btn-task-toggle ${task.completed ? 'completed' : 'pending'}`}
+              className={`btn-task-toggle ${
+                task.completed ? 'completed' : 'pending'
+              }`}
               onClick={() => onToggleComplete(task.id)}
             >
-              {task.completed ? 'Mark Incomplete' : 'Mark Complete'}
+              {task.completed ? 'Mark Incomplete' : '✓ Complete'}
             </button>
           )}
+
+          <div className="task-card-actions-group">
+            {onEditTask && (
+              <button
+                type="button"
+                className="btn-task-edit"
+                onClick={() => onEditTask(task)}
+                title={`Edit "${task.title}"`}
+              >
+                <svg
+                  className="btn-task-icon"
+                  width="13"
+                  height="13"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="2.2"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                >
+                  <path d="M17 3a2.828 2.828 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5L17 3z" />
+                </svg>
+                <span>Edit</span>
+              </button>
+            )}
+
+            {onDeleteTask && (
+              <button
+                type="button"
+                className="btn-task-delete"
+                onClick={() => onDeleteTask(task.id)}
+                title={`Delete "${task.title}"`}
+              >
+                Delete
+              </button>
+            )}
+          </div>
         </div>
       )}
     </article>
@@ -83,4 +180,3 @@ function TaskCard({ task, onToggleComplete, onDeleteTask }) {
 }
 
 export default TaskCard;
-
