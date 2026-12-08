@@ -1,0 +1,103 @@
+/* Appointments.css — Appointments Page Styles */
+
+.page-container {
+  max-width: 1140px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+/* Alert / notification banner matching PdfUploadModal alert styles */
+.slip-success-banner {
+  background-color: var(--color-success-bg, #ECEAE3);
+  color: var(--color-text-primary, #242424);
+  border: 1px solid var(--color-border, #E5E2D9);
+  border-radius: var(--radius-btn, 8px);
+  padding: 10px 14px;
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.45;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  animation: fadeInAppt 0.2s ease-in-out;
+}
+
+.slip-success-banner span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.slip-success-close {
+  background: none;
+  border: none;
+  color: var(--color-text-secondary, #777777);
+  cursor: pointer;
+  font-size: 14px;
+  padding: 2px 6px;
+  border-radius: 4px;
+  opacity: 0.8;
+  transition: all 0.15s ease;
+}
+
+.slip-success-close:hover {
+  color: var(--color-text-primary, #242424);
+  opacity: 1;
+}
+
+/* Attachment button inside item cards */
+.appt-attachment-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 11.5px;
+  font-weight: 500;
+  padding: 5px 9px;
+  border-radius: var(--radius-btn, 8px);
+  background-color: var(--color-bg-page, #F5F4EF);
+  border: 1px solid var(--color-border, #E5E2D9);
+  color: var(--color-text-primary, #242424);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+  max-width: 100%;
+}
+
+.appt-attachment-btn:hover {
+  background-color: var(--color-soft-gray, #ECEAE3);
+  border-color: var(--color-text-secondary, #777777);
+}
+
+/* Legacy button fallbacks */
+.btn-doctor-slip,
+.btn-smart-appt-doc {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  padding: 8px 14px;
+  border-radius: var(--radius-btn, 8px);
+  border: 1px solid var(--color-border, #E5E2D9);
+  background-color: var(--color-btn-bg, #EAE8DF);
+  color: var(--color-text-primary, #242424);
+  cursor: pointer;
+  transition: background-color 0.15s ease, opacity 0.15s ease;
+  text-align: center;
+}
+
+.btn-doctor-slip:hover,
+.btn-smart-appt-doc:hover {
+  background-color: var(--color-soft-gray, #ECEAE3);
+}
+
+@keyframes fadeInAppt {
+  from { opacity: 0; transform: translateY(-3px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+

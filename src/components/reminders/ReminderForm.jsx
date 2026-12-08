@@ -1,10 +1,5 @@
 import { useState } from 'react';
 
-/**
- * ReminderForm component provides a controlled form to create a new reminder.
- * Props:
- *  - onAddReminder: Function callback to send new reminder to parent component
- */
 function ReminderForm({ onAddReminder }) {
   const [title, setTitle] = useState('');
   const [date, setDate] = useState('');
@@ -14,7 +9,6 @@ function ReminderForm({ onAddReminder }) {
   const handleSubmit = (e) => {
     e.preventDefault();
 
-    // Basic validation
     if (!title.trim() || !date) {
       return;
     }
@@ -25,12 +19,12 @@ function ReminderForm({ onAddReminder }) {
       date,
       category,
       priority,
-      completed: false
+      completed: false,
+      linkedModule: category !== 'Personal' ? category : null
     };
 
     onAddReminder(newReminder);
 
-    // Reset form state
     setTitle('');
     setDate('');
     setCategory('Personal');
