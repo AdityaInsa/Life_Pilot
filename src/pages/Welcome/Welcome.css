@@ -1,0 +1,481 @@
+/* Welcome.css — Minimal Single-Viewport Landing Page */
+
+/* Root Page Container: strictly fits 100vh without scrolling on desktop */
+.welcome-screen {
+  height: 100vh;
+  min-height: 100vh;
+  background-color: var(--color-bg-page, #F5F4EF);
+  color: var(--color-text-primary, #242424);
+  font-family: var(--font-sans, system-ui, -apple-system, sans-serif);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+/* 1. Compact Navigation Bar */
+.welcome-header {
+  height: 64px;
+  flex-shrink: 0;
+  background-color: rgba(245, 244, 239, 0.92);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  border-bottom: 1px solid var(--color-border, #E5E2D9);
+  display: flex;
+  align-items: center;
+  z-index: 50;
+}
+
+.welcome-header-inner {
+  width: 100%;
+  max-width: 1140px;
+  margin: 0 auto;
+  padding: 0 32px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.welcome-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  text-decoration: none;
+  color: var(--color-text-primary, #242424);
+}
+
+.welcome-brand-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  background-color: var(--color-bg-card, #FFFFFF);
+  border: 1px solid var(--color-border, #E5E2D9);
+  border-radius: var(--radius-icon, 8px);
+  box-shadow: 0 1px 2px rgba(36, 36, 36, 0.04);
+}
+
+.welcome-brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.welcome-brand-title {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+}
+
+.welcome-brand-tagline {
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.07em;
+  color: var(--color-text-muted, #8A8880);
+}
+
+.welcome-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.welcome-btn-login {
+  background: transparent;
+  border: 1px solid transparent;
+  padding: 8px 16px;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--color-text-primary, #242424);
+  border-radius: var(--radius-btn, 8px);
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.welcome-btn-login:hover {
+  background-color: rgba(36, 36, 36, 0.04);
+  border-color: var(--color-border, #E5E2D9);
+}
+
+.welcome-btn-nav {
+  padding: 8px 18px;
+  font-size: 13.5px;
+  font-weight: 600;
+  border-radius: var(--radius-btn, 8px);
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+/* 2. Main Hero Section */
+.welcome-main {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 32px;
+  box-sizing: border-box;
+}
+
+.welcome-container {
+  width: 100%;
+  max-width: 1140px;
+  display: grid;
+  grid-template-columns: 1.15fr 0.85fr;
+  align-items: center;
+  gap: 48px;
+}
+
+/* Left Column */
+.welcome-col-left {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 580px;
+  animation: heroFadeIn 0.35s ease;
+}
+
+.welcome-label-badge {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 12px;
+  background-color: rgba(154, 117, 0, 0.09);
+  color: var(--color-accent, #9A7500);
+  border: 1px solid rgba(154, 117, 0, 0.18);
+  border-radius: var(--radius-badge, 999px);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.07em;
+}
+
+.welcome-heading {
+  font-size: clamp(34px, 3.6vw, 46px);
+  font-weight: 800;
+  line-height: 1.15;
+  letter-spacing: -0.03em;
+  color: var(--color-text-primary, #242424);
+  margin: 0;
+}
+
+.welcome-description {
+  font-size: 15.5px;
+  line-height: 1.6;
+  color: var(--color-text-secondary, #666666);
+  margin: 0;
+  max-width: 520px;
+}
+
+/* Action Buttons */
+.welcome-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 4px;
+}
+
+.welcome-cta-primary {
+  padding: 12px 24px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  border-radius: var(--radius-btn, 8px);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-text-primary, #242424);
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.welcome-cta-primary:hover {
+  background-color: #383838;
+}
+
+.welcome-cta-primary:active {
+  transform: scale(0.99);
+}
+
+.welcome-cta-secondary {
+  padding: 11px 22px;
+  font-size: 14px;
+  font-weight: 600;
+  font-family: inherit;
+  border-radius: var(--radius-btn, 8px);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--color-border, #E5E2D9);
+  background-color: var(--color-bg-card, #FFFFFF);
+  color: var(--color-text-primary, #242424);
+  transition: background-color 0.15s ease, border-color 0.15s ease, transform 0.1s ease;
+}
+
+.welcome-cta-secondary:hover {
+  background-color: var(--color-soft-gray, #F0EFEA);
+  border-color: #D6D2C4;
+}
+
+.welcome-cta-secondary:active {
+  transform: scale(0.99);
+}
+
+/* Minimal Feature Badges */
+.welcome-features-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 8px;
+}
+
+.welcome-feature-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  background-color: var(--color-bg-card, #FFFFFF);
+  border: 1px solid var(--color-border, #E5E2D9);
+  border-radius: var(--radius-badge, 999px);
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary, #666666);
+  box-shadow: 0 1px 2px rgba(36, 36, 36, 0.02);
+}
+
+.welcome-feature-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background-color: var(--color-accent, #9A7500);
+  display: inline-block;
+}
+
+/* Right Column: Decorative Art Card */
+.welcome-col-right {
+  display: flex;
+  justify-content: center;
+  animation: heroFadeIn 0.45s ease;
+}
+
+.welcome-art-card {
+  width: 100%;
+  max-width: 380px;
+  background-color: var(--color-bg-card, #FFFFFF);
+  border: 1px solid var(--color-border, #E5E2D9);
+  border-radius: var(--radius-card, 14px);
+  box-shadow: 0 12px 36px rgba(36, 36, 36, 0.05);
+  padding: 26px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  box-sizing: border-box;
+}
+
+.welcome-art-badge {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  background-color: rgba(154, 117, 0, 0.08);
+  color: var(--color-accent, #9A7500);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  align-self: flex-start;
+}
+
+.welcome-art-header {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.welcome-art-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-text-primary, #242424);
+  letter-spacing: -0.01em;
+}
+
+.welcome-art-subtitle {
+  font-size: 12.5px;
+  color: var(--color-text-secondary, #777777);
+}
+
+.welcome-art-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.welcome-art-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  background-color: var(--color-bg-page, #F5F4EF);
+  border: 1px solid var(--color-border, #E5E2D9);
+  border-radius: var(--radius-btn, 8px);
+}
+
+.welcome-art-icon-cell {
+  width: 28px;
+  height: 28px;
+  background-color: #FFFFFF;
+  border-radius: 6px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  border: 1px solid rgba(229, 226, 217, 0.8);
+}
+
+.welcome-art-text {
+  display: flex;
+  flex-direction: column;
+  flex: 1;
+  min-width: 0;
+}
+
+.welcome-art-row-name {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text-primary, #242424);
+  line-height: 1.25;
+}
+
+.welcome-art-row-detail {
+  font-size: 11px;
+  color: var(--color-text-muted, #8A8880);
+  line-height: 1.2;
+}
+
+.welcome-art-status {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-accent, #9A7500);
+  background-color: rgba(154, 117, 0, 0.08);
+  padding: 3px 8px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.welcome-art-footer {
+  padding-top: 12px;
+  border-top: 1px solid var(--color-border, #E5E2D9);
+  text-align: center;
+}
+
+.welcome-art-quote {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--color-text-secondary, #777777);
+  font-style: italic;
+}
+
+/* 3. Compact Single-Line Footer */
+.welcome-footer-compact {
+  height: 40px;
+  flex-shrink: 0;
+  border-top: 1px solid var(--color-border, #E5E2D9);
+  background-color: rgba(245, 244, 239, 0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 24px;
+}
+
+.welcome-footer-text {
+  margin: 0;
+  font-size: 11.5px;
+  color: var(--color-text-muted, #8A8880);
+  letter-spacing: 0.01em;
+  text-align: center;
+}
+
+/* Subtle Fade In Animation */
+@keyframes heroFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive Rules */
+@media (max-width: 900px) {
+  .welcome-screen {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+
+  .welcome-main {
+    padding: 36px 24px;
+  }
+
+  .welcome-container {
+    grid-template-columns: 1fr;
+    gap: 32px;
+  }
+
+  .welcome-col-left {
+    max-width: 100%;
+  }
+
+  .welcome-col-right {
+    justify-content: flex-start;
+  }
+
+  .welcome-art-card {
+    max-width: 100%;
+  }
+}
+
+@media (max-height: 640px) {
+  .welcome-screen {
+    height: auto;
+    min-height: 100vh;
+    overflow-y: auto;
+  }
+
+  .welcome-main {
+    padding: 24px 20px;
+  }
+}
+
+@media (max-width: 480px) {
+  .welcome-header-inner {
+    padding: 0 20px;
+  }
+
+  .welcome-heading {
+    font-size: 28px;
+  }
+
+  .welcome-actions-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .welcome-features-summary {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}
+
+/* Reduced Motion Preference */
+@media (prefers-reduced-motion: reduce) {
+  .welcome-col-left,
+  .welcome-col-right {
+    animation: none !important;
+  }
+}
