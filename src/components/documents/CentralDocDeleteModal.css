@@ -173,3 +173,19 @@
   border-top: 1px solid var(--color-border, #E5E2D9);
   background-color: var(--color-bg-card, #FFFFFF);
 }
+
+@media (max-width: 640px) {
+  .doc-delete-overlay {
+    padding: 10px;
+  }
+
+  .doc-delete-header,
+  .doc-delete-body,
+  .doc-delete-footer {
+    padding: 16px 14px;
+  }
+
+  .doc-delete-footer {
+    flex-wrap: wrap;
+  }
+}

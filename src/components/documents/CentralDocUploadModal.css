@@ -210,8 +210,26 @@
 }
 
 @media (max-width: 640px) {
+  .upload-modal-overlay {
+    padding: 10px;
+  }
+
+  .upload-modal-header,
+  .upload-modal-body,
+  .upload-modal-footer {
+    padding: 16px 14px;
+  }
+
   .upload-fields-grid,
   .upload-link-controls {
     grid-template-columns: 1fr;
+  }
+
+  .upload-selected-file {
+    flex-wrap: wrap;
+  }
+
+  .upload-modal-footer {
+    flex-wrap: wrap;
   }
 }

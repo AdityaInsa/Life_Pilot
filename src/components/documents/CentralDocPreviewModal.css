@@ -314,3 +314,24 @@
   border-top: 1px solid var(--color-border, #E5E2D9);
   background-color: var(--color-bg-card, #FFFFFF);
 }
+
+@media (max-width: 640px) {
+  .doc-preview-overlay {
+    padding: 10px;
+  }
+
+  .doc-preview-header {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .doc-preview-body,
+  .doc-preview-footer {
+    padding: 14px;
+  }
+
+  .doc-preview-iframe-wrapper {
+    height: 320px;
+  }
+}

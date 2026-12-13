@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useMemo, useCallback } from 'react';
 import { DOCUMENT_CATEGORIES, CATEGORY_ICONS, getAvailableLinkTargets, linkDocumentToRecord } from '../../utils/centralDocumentRegistry.js';
+import { getCurrentUser, prepareAttachmentForServer } from '../../services/api.js';
 import './CentralDocUploadModal.css';
 
 function formatFileSize(bytes) {
@@ -13,7 +14,8 @@ function formatFileSize(bytes) {
 export default function CentralDocUploadModal({
   isOpen,
   onClose,
-  onSaveDocument
+  onSaveDocument,
+  collections = {}
 }) {
   const [file, setFile] = useState(null);
   const [isDragging, setIsDragging] = useState(false);
@@ -37,8 +39,8 @@ export default function CentralDocUploadModal({
 
   const linkTargets = useMemo(() => {
     if (!isOpen) return { vehicles: [], warranties: [], subscriptions: [], appointments: [], bills: [] };
-    return getAvailableLinkTargets();
-  }, [isOpen]);
+    return getAvailableLinkTargets(collections);
+  }, [isOpen, collections]);
 
   const resetModal = useCallback(() => {
     setFile(null);
@@ -133,15 +135,27 @@ export default function CentralDocUploadModal({
 
   const handleSubmit = (e) => {
     e.preventDefault();
+    if (isProcessing) return;
     if (!formData.name.trim()) {
       setErrorMsg('Document Name is required.');
       return;
     }
 
-    setIsProcessing(true);
+    const currentUser = getCurrentUser();
+    if (!currentUser?.id) {
+      setErrorMsg('Authentication required. Please log in again.');
+      return;
+    }
 
-    const finishSave = (attachmentObj) => {
+    setIsProcessing(true);
+    setErrorMsg('');
+
+    const finishSave = async (attachmentObj) => {
       const docId = `doc-${Date.now()}`;
+      const preparedAttachment = attachmentObj
+        ? prepareAttachmentForServer(attachmentObj, docId)
+        : null;
+
       const newDoc = {
         id: docId,
         name: formData.name.trim(),
@@ -153,16 +167,28 @@ export default function CentralDocUploadModal({
         uploadDate: new Date().toISOString().split('T')[0],
         notes: formData.notes.trim(),
         sourceModule: 'Documents',
-        fileAttachment: attachmentObj
+        fileAttachment: preparedAttachment
       };
 
-      if (enableLinking && targetRecordId) {
-        linkDocumentToRecord(docId, targetModule, targetRecordId, attachmentObj);
+      try {
+        await onSaveDocument(newDoc);
+        if (enableLinking && targetRecordId) {
+          await linkDocumentToRecord(
+            docId,
+            targetModule,
+            targetRecordId,
+            preparedAttachment,
+            currentUser.id,
+            collections
+          );
+        }
+        setIsProcessing(false);
+        resetModal();
+        onClose();
+      } catch (err) {
+        setErrorMsg(err.message || 'Unable to save document to JSON Server.');
+        setIsProcessing(false);
       }
-
-      onSaveDocument(newDoc);
-      setIsProcessing(false);
-      onClose();
     };
 
     if (file) {
@@ -333,7 +359,14 @@ export default function CentralDocUploadModal({
               <input
                 type="checkbox"
                 checked={enableLinking}
-                onChange={(e) => setEnableLinking(e.target.checked)}
+                onChange={(e) => {
+                  const checked = e.target.checked;
+                  setEnableLinking(checked);
+                  if (checked && !targetRecordId) {
+                    const items = linkTargets[targetModule.toLowerCase()] || [];
+                    if (items.length > 0) setTargetRecordId(items[0].id);
+                  }
+                }}
               />
               <span className="upload-link-toggle-label">
                 🔗 <strong>Link this document to an existing record</strong>

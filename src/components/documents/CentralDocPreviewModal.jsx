@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import './CentralDocPreviewModal.css';
 import { CATEGORY_ICONS } from '../../utils/centralDocumentRegistry.js';
+import { resolveAttachmentDataUrl } from '../../services/api.js';
 
 export default function CentralDocPreviewModal({ isOpen, doc, onClose }) {
   useEffect(() => {
@@ -26,6 +27,7 @@ export default function CentralDocPreviewModal({ isOpen, doc, onClose }) {
   if (!isOpen || !doc) return null;
 
   const attachment = doc.fileAttachment;
+  const attachmentUrl = resolveAttachmentDataUrl(attachment);
   const isPdf =
     (attachment?.type && attachment.type.includes('pdf')) ||
     (attachment?.name && attachment.name.toLowerCase().endsWith('.pdf'));
@@ -34,24 +36,24 @@ export default function CentralDocPreviewModal({ isOpen, doc, onClose }) {
     (attachment?.name && /\.(jpg|jpeg|png|webp|gif|svg)$/i.test(attachment.name));
 
   const handleOpenInNewTab = () => {
-    if (!attachment?.dataUrl) return;
+    if (!attachmentUrl) return;
     try {
       const win = window.open();
       if (win) {
         if (isPdf) {
           win.document.write(
-            `<!DOCTYPE html><html><head><title>${attachment.name || doc.name}</title><style>body,html{margin:0;padding:0;height:100%;overflow:hidden;}</style></head><body><iframe src="${attachment.dataUrl}" frameborder="0" style="border:0;width:100%;height:100%;" allowfullscreen></iframe></body></html>`
+            `<!DOCTYPE html><html><head><title>${attachment.name || doc.name}</title><style>body,html{margin:0;padding:0;height:100%;overflow:hidden;}</style></head><body><iframe src="${attachmentUrl}" frameborder="0" style="border:0;width:100%;height:100%;" allowfullscreen></iframe></body></html>`
           );
         } else {
           win.document.write(
-            `<!DOCTYPE html><html><head><title>${attachment.name || doc.name}</title><style>body{margin:0;background:#18181b;display:flex;align-items:center;justify-content:center;height:100vh;}</style></head><body><img src="${attachment.dataUrl}" style="max-width:95%;max-height:95%;object-fit:contain;border-radius:6px;box-shadow:0 10px 25px rgba(0,0,0,0.5);" alt="${attachment.name || 'Preview'}" /></body></html>`
+            `<!DOCTYPE html><html><head><title>${attachment.name || doc.name}</title><style>body{margin:0;background:#18181b;display:flex;align-items:center;justify-content:center;height:100vh;}</style></head><body><img src="${attachmentUrl}" style="max-width:95%;max-height:95%;object-fit:contain;border-radius:6px;box-shadow:0 10px 25px rgba(0,0,0,0.5);" alt="${attachment.name || 'Preview'}" /></body></html>`
           );
         }
       } else {
-        window.open(attachment.dataUrl, '_blank');
+        window.open(attachmentUrl, '_blank');
       }
     } catch {
-      window.open(attachment.dataUrl, '_blank');
+      window.open(attachmentUrl, '_blank');
     }
   };
 
@@ -74,7 +76,7 @@ export default function CentralDocPreviewModal({ isOpen, doc, onClose }) {
             </p>
           </div>
           <div className="doc-preview-header-actions">
-            {attachment?.dataUrl && (
+            {attachmentUrl && (
               <button
                 type="button"
                 className="btn-secondary doc-preview-open-btn"
@@ -104,11 +106,11 @@ export default function CentralDocPreviewModal({ isOpen, doc, onClose }) {
         <div className="doc-preview-body">
           {/* Main Visual Preview Area */}
           <div className="doc-preview-display">
-            {attachment?.dataUrl ? (
+            {attachmentUrl ? (
               isPdf ? (
                 <div className="doc-preview-iframe-wrapper">
                   <iframe
-                    src={attachment.dataUrl}
+                    src={attachmentUrl}
                     title={doc.name}
                     className="doc-preview-iframe"
                   />
@@ -116,7 +118,7 @@ export default function CentralDocPreviewModal({ isOpen, doc, onClose }) {
               ) : isImage ? (
                 <div className="doc-preview-image-wrapper">
                   <img
-                    src={attachment.dataUrl}
+                    src={attachmentUrl}
                     alt={doc.name}
                     className="doc-preview-image"
                   />

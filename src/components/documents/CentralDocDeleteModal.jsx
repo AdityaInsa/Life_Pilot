@@ -8,6 +8,8 @@ export default function CentralDocDeleteModal({
   onConfirmDelete
 }) {
   const [detachLinks, setDetachLinks] = useState(true);
+  const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
 
   useEffect(() => {
     if (isOpen) {
@@ -20,10 +22,18 @@ export default function CentralDocDeleteModal({
     };
   }, [isOpen]);
 
+  const handleClose = () => {
+    setDeleteError('');
+    onClose();
+  };
+
   useEffect(() => {
     if (!isOpen) return;
     const handleKeyDown = (e) => {
-      if (e.key === 'Escape') onClose();
+      if (e.key === 'Escape') {
+        setDeleteError('');
+        onClose();
+      }
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
@@ -34,13 +44,22 @@ export default function CentralDocDeleteModal({
   const linkedRecords = doc.linkedRecords || [];
   const hasLinks = linkedRecords.length > 0;
 
-  const handleConfirm = () => {
-    onConfirmDelete(doc.id, detachLinks);
-    onClose();
+  const handleConfirm = async () => {
+    if (isDeleting) return;
+    setIsDeleting(true);
+    setDeleteError('');
+    try {
+      await onConfirmDelete(doc.id, detachLinks);
+      onClose();
+    } catch (err) {
+      setDeleteError(err.message || 'Unable to delete document from JSON Server.');
+    } finally {
+      setIsDeleting(false);
+    }
   };
 
   return (
-    <div className="doc-delete-overlay" onClick={onClose} role="dialog" aria-modal="true">
+    <div className="doc-delete-overlay" onClick={handleClose} role="dialog" aria-modal="true">
       <div className="doc-delete-container" onClick={(e) => e.stopPropagation()}>
         <header className="doc-delete-header">
           <div className="doc-delete-icon-wrapper">
@@ -108,14 +127,19 @@ export default function CentralDocDeleteModal({
               </p>
             </div>
           )}
+          {deleteError && (
+            <div className="doc-delete-warning-box" role="alert" style={{ marginTop: '10px' }}>
+              <p className="doc-warning-desc">⚠️ {deleteError}</p>
+            </div>
+          )}
         </div>
 
         <footer className="doc-delete-footer">
-          <button type="button" className="btn-secondary" onClick={onClose}>
+          <button type="button" className="btn-secondary" onClick={handleClose} disabled={isDeleting}>
             Cancel
           </button>
-          <button type="button" className="btn-danger" onClick={handleConfirm}>
-            Yes, Delete Document
+          <button type="button" className="btn-danger" onClick={handleConfirm} disabled={isDeleting}>
+            {isDeleting ? 'Deleting...' : 'Yes, Delete Document'}
           </button>
         </footer>
       </div>
