@@ -1,4 +1,4 @@
-import { useState, useMemo, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { parseDate, formatDisplayDate, formatFestivalEvent } from '../../utils/dashboardEvents';
 import { fetchFestivals } from '../../services/festivalService';
 import './InteractiveCalendar.css';
@@ -23,16 +23,17 @@ export default function InteractiveCalendar({
   festivals = [],
   festivalsLoading = false,
   onNavigate,
-  onEditTask
+  onEditTask,
+  onQuickAddTask
 }) {
-  const today = useMemo(() => new Date(), []);
-  const todayKey = useMemo(() => {
-    return toDateKey(today.getFullYear(), today.getMonth(), today.getDate());
-  }, [today]);
+  const today = new Date();
+  const currentRealYear = today.getFullYear();
+  const todayKey = toDateKey(currentRealYear, today.getMonth(), today.getDate());
 
-  const [currentYear, setCurrentYear] = useState(() => today.getFullYear());
+  const [currentYear, setCurrentYear] = useState(() => currentRealYear);
   const [currentMonth, setCurrentMonth] = useState(() => today.getMonth());
   const [selectedDate, setSelectedDate] = useState(() => todayKey);
+  const [moduleFilter, setModuleFilter] = useState('All');
 
   const handlePrevMonth = () => {
     let newYear = currentYear;
@@ -79,35 +80,31 @@ export default function InteractiveCalendar({
   const [loadedHolidaysByYear, setLoadedHolidaysByYear] = useState({});
   const [loadingYearHolidays, setLoadingYearHolidays] = useState(false);
   const [holidaySource, setHolidaySource] = useState('idle');
-  const [holidayNotice, setHolidayNotice] = useState(null);
+  const [holidayErrorsByYear, setHolidayErrorsByYear] = useState({});
   const requestedYearsRef = useRef(new Set());
 
   // Derive active holiday list for currentYear:
   // If we already loaded it for currentYear, use it.
   // Otherwise if currentYear is today's year and initial festivals were passed from Dashboard, use them.
   // Otherwise empty array while loading.
-  const yearHolidays = useMemo(() => {
-    if (loadedHolidaysByYear[currentYear]) {
-      return loadedHolidaysByYear[currentYear];
-    }
-    if (currentYear === today.getFullYear() && Array.isArray(festivals) && festivals.length > 0) {
-      return festivals;
-    }
-    return [];
-  }, [loadedHolidaysByYear, currentYear, today, festivals]);
+  const yearHolidays = loadedHolidaysByYear[currentYear]
+    ? loadedHolidaysByYear[currentYear]
+    : currentYear === currentRealYear && Array.isArray(festivals) && festivals.length > 0
+      ? festivals
+      : [];
 
   // Dynamically load holidays when navigating to a year not yet fetched
   useEffect(() => {
     let isMounted = true;
 
     // If current year is already fulfilled by Dashboard props, register it
-    if (currentYear === today.getFullYear() && Array.isArray(festivals) && festivals.length > 0) {
+    if (currentYear === currentRealYear && Array.isArray(festivals) && festivals.length > 0) {
       requestedYearsRef.current.add(currentYear);
       return;
     }
 
     // If Dashboard is still loading the current year's festivals, wait
-    if (currentYear === today.getFullYear() && festivalsLoading) {
+    if (currentYear === currentRealYear && festivalsLoading) {
       return;
     }
 
@@ -123,13 +120,18 @@ export default function InteractiveCalendar({
         const list = res?.data || [];
         setLoadedHolidaysByYear((prev) => ({ ...prev, [currentYear]: list }));
         setHolidaySource(res?.source || 'empty');
-        setHolidayNotice(res?.error || null);
+        setHolidayErrorsByYear((prev) => ({ ...prev, [currentYear]: res?.error || null }));
       })
       .catch((err) => {
         if (!isMounted) return;
+        requestedYearsRef.current.add(currentYear);
         console.warn(`[InteractiveCalendar] Could not load holidays for ${currentYear}:`, err.message);
         setLoadedHolidaysByYear((prev) => ({ ...prev, [currentYear]: [] }));
         setHolidaySource('empty');
+        setHolidayErrorsByYear((prev) => ({
+          ...prev,
+          [currentYear]: err.message || 'Unable to load holidays.'
+        }));
       })
       .finally(() => {
         if (isMounted) setLoadingYearHolidays(false);
@@ -138,121 +140,146 @@ export default function InteractiveCalendar({
     return () => {
       isMounted = false;
     };
-  }, [currentYear, festivals, festivalsLoading, today]);
+  }, [currentYear, currentRealYear, festivals, festivalsLoading]);
 
-  const activeYearHolidays = useMemo(() => {
-    if (!Array.isArray(yearHolidays) || yearHolidays.length === 0) return [];
-    return yearHolidays
-      .map((f) => formatFestivalEvent(f, currentYear, today))
-      .filter(Boolean);
-  }, [yearHolidays, currentYear, today]);
+  const handleRetryHolidays = async () => {
+    if (loadingYearHolidays) return;
+    const targetYear = currentYear;
+    requestedYearsRef.current.delete(targetYear);
+    setLoadingYearHolidays(true);
+    setHolidayErrorsByYear((prev) => ({ ...prev, [targetYear]: null }));
 
-  const eventsByDate = useMemo(() => {
-    const map = {};
-    const personalEvents = allEvents.filter((evt) => !evt.isHoliday);
-    const combined = [...personalEvents, ...activeYearHolidays];
+    try {
+      const res = await fetchFestivals(targetYear, { forceRefresh: true });
+      requestedYearsRef.current.add(targetYear);
+      const list = res?.data || [];
+      setLoadedHolidaysByYear((prev) => ({ ...prev, [targetYear]: list }));
+      setHolidaySource(res?.source || 'empty');
+      setHolidayErrorsByYear((prev) => ({ ...prev, [targetYear]: res?.error || null }));
+    } catch (err) {
+      requestedYearsRef.current.add(targetYear);
+      setHolidayErrorsByYear((prev) => ({
+        ...prev,
+        [targetYear]: err.message || 'Unable to load holidays.'
+      }));
+    } finally {
+      setLoadingYearHolidays(false);
+    }
+  };
 
-    combined.forEach((evt) => {
-      if (!evt.date) return;
-      const parsed = parseDate(evt.date);
-      if (!parsed) return;
+  const activeYearHolidays =
+    Array.isArray(yearHolidays) && yearHolidays.length > 0
+      ? yearHolidays.map((f) => formatFestivalEvent(f, currentYear, today)).filter(Boolean)
+      : [];
 
-      const dateKey = toDateKey(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
-      if (!map[dateKey]) {
-        map[dateKey] = [];
-      }
-      map[dateKey].push(evt);
+  const eventsByDate = {};
+  const personalEvents = allEvents.filter((evt) => !evt.isHoliday);
+  let combinedEvents;
+  if (moduleFilter === 'All') {
+    combinedEvents = [...personalEvents, ...activeYearHolidays];
+  } else if (moduleFilter === 'Holidays') {
+    combinedEvents = [...activeYearHolidays];
+  } else if (moduleFilter === 'Payments') {
+    combinedEvents = personalEvents.filter(
+      (evt) => evt.module === 'Bills' || evt.module === 'Subscriptions'
+    );
+  } else {
+    combinedEvents = personalEvents.filter((evt) => evt.module === moduleFilter);
+  }
+
+  combinedEvents.forEach((evt) => {
+    if (!evt.date) return;
+    const parsed = parseDate(evt.date);
+    if (!parsed) return;
+
+    const dateKey = toDateKey(parsed.getFullYear(), parsed.getMonth(), parsed.getDate());
+    if (!eventsByDate[dateKey]) {
+      eventsByDate[dateKey] = [];
+    }
+    eventsByDate[dateKey].push(evt);
+  });
+
+  const calendarCells = [];
+
+  const daysInCurrentMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
+
+  const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
+
+  const daysInPrevMonth = new Date(currentYear, currentMonth, 0).getDate();
+
+  for (let i = firstDayIndex - 1; i >= 0; i--) {
+    const prevDay = daysInPrevMonth - i;
+    const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
+    const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
+    const dateKey = toDateKey(prevYear, prevMonth, prevDay);
+
+    calendarCells.push({
+      day: prevDay,
+      year: prevYear,
+      month: prevMonth,
+      dateKey,
+      isCurrentMonth: false,
+      isToday: dateKey === todayKey,
+      isSelected: dateKey === selectedDate,
+      events: eventsByDate[dateKey] || []
     });
+  }
 
-    return map;
-  }, [allEvents, activeYearHolidays]);
+  for (let day = 1; day <= daysInCurrentMonth; day++) {
+    const dateKey = toDateKey(currentYear, currentMonth, day);
 
-  const calendarCells = useMemo(() => {
-    const cells = [];
-
-    const daysInCurrentMonth = new Date(currentYear, currentMonth + 1, 0).getDate();
-
-    const firstDayIndex = new Date(currentYear, currentMonth, 1).getDay();
-
-    const daysInPrevMonth = new Date(currentYear, currentMonth, 0).getDate();
-
-    for (let i = firstDayIndex - 1; i >= 0; i--) {
-      const prevDay = daysInPrevMonth - i;
-      const prevYear = currentMonth === 0 ? currentYear - 1 : currentYear;
-      const prevMonth = currentMonth === 0 ? 11 : currentMonth - 1;
-      const dateKey = toDateKey(prevYear, prevMonth, prevDay);
-
-      cells.push({
-        day: prevDay,
-        year: prevYear,
-        month: prevMonth,
-        dateKey,
-        isCurrentMonth: false,
-        isToday: dateKey === todayKey,
-        isSelected: dateKey === selectedDate,
-        events: eventsByDate[dateKey] || []
-      });
-    }
-
-    for (let day = 1; day <= daysInCurrentMonth; day++) {
-      const dateKey = toDateKey(currentYear, currentMonth, day);
-
-      cells.push({
-        day,
-        year: currentYear,
-        month: currentMonth,
-        dateKey,
-        isCurrentMonth: true,
-        isToday: dateKey === todayKey,
-        isSelected: dateKey === selectedDate,
-        events: eventsByDate[dateKey] || []
-      });
-    }
-
-    const totalCellsNeeded = Math.ceil(cells.length / 7) * 7;
-    const trailingCount = totalCellsNeeded - cells.length;
-    for (let day = 1; day <= trailingCount; day++) {
-      const nextYear = currentMonth === 11 ? currentYear + 1 : currentYear;
-      const nextMonth = currentMonth === 11 ? 0 : currentMonth + 1;
-      const dateKey = toDateKey(nextYear, nextMonth, day);
-
-      cells.push({
-        day,
-        year: nextYear,
-        month: nextMonth,
-        dateKey,
-        isCurrentMonth: false,
-        isToday: dateKey === todayKey,
-        isSelected: dateKey === selectedDate,
-        events: eventsByDate[dateKey] || []
-      });
-    }
-
-    return cells;
-  }, [currentYear, currentMonth, todayKey, selectedDate, eventsByDate]);
-
-  const selectedDateEvents = useMemo(() => {
-    return eventsByDate[selectedDate] || [];
-  }, [eventsByDate, selectedDate]);
-
-  const selectedDateFormatted = useMemo(() => {
-    const parsed = parseDate(selectedDate);
-    if (!parsed) return selectedDate;
-    const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
-    const weekday = days[parsed.getDay()];
-    return `${weekday}, ${formatDisplayDate(parsed)}`;
-  }, [selectedDate]);
-
-  const currentMonthEventsCount = useMemo(() => {
-    let count = 0;
-    const prefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
-    Object.entries(eventsByDate).forEach(([key, evts]) => {
-      if (key.startsWith(prefix)) {
-        count += evts.length;
-      }
+    calendarCells.push({
+      day,
+      year: currentYear,
+      month: currentMonth,
+      dateKey,
+      isCurrentMonth: true,
+      isToday: dateKey === todayKey,
+      isSelected: dateKey === selectedDate,
+      events: eventsByDate[dateKey] || []
     });
-    return count;
-  }, [eventsByDate, currentYear, currentMonth]);
+  }
+
+  const totalCellsNeeded = Math.ceil(calendarCells.length / 7) * 7;
+  const trailingCount = totalCellsNeeded - calendarCells.length;
+  for (let day = 1; day <= trailingCount; day++) {
+    const nextYear = currentMonth === 11 ? currentYear + 1 : currentYear;
+    const nextMonth = currentMonth === 11 ? 0 : currentMonth + 1;
+    const dateKey = toDateKey(nextYear, nextMonth, day);
+
+    calendarCells.push({
+      day,
+      year: nextYear,
+      month: nextMonth,
+      dateKey,
+      isCurrentMonth: false,
+      isToday: dateKey === todayKey,
+      isSelected: dateKey === selectedDate,
+      events: eventsByDate[dateKey] || []
+    });
+  }
+
+  const selectedDateEvents = eventsByDate[selectedDate] || [];
+
+  const parsedSelectedDate = parseDate(selectedDate);
+  const weekdayNames = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const selectedDateFormatted = parsedSelectedDate
+    ? `${weekdayNames[parsedSelectedDate.getDay()]}, ${formatDisplayDate(parsedSelectedDate)}`
+    : selectedDate;
+
+  let currentMonthEventsCount = 0;
+  const currentMonthPrefix = `${currentYear}-${String(currentMonth + 1).padStart(2, '0')}`;
+  Object.entries(eventsByDate).forEach(([key, evts]) => {
+    if (key.startsWith(currentMonthPrefix)) {
+      currentMonthEventsCount += evts.length;
+    }
+  });
+
+  const activeHolidayError = holidayErrorsByYear[currentYear] || null;
+  const isMissingCalendarificConfig =
+    typeof activeHolidayError === 'string' &&
+    (activeHolidayError.includes('missing_api_key') ||
+      activeHolidayError.includes('CALENDARIFIC_API_KEY'));
 
   return (
     <div className="interactive-calendar-wrapper">
@@ -278,6 +305,22 @@ export default function InteractiveCalendar({
           </div>
 
           <div className="calendar-nav-buttons">
+            <select
+              className="calendar-module-filter"
+              aria-label="Filter calendar by module"
+              value={moduleFilter}
+              onChange={(e) => setModuleFilter(e.target.value)}
+            >
+              <option value="All">All Events</option>
+              <option value="Tasks">Tasks</option>
+              <option value="Vehicles">Vehicles</option>
+              <option value="Documents">Documents</option>
+              <option value="Warranties">Warranties</option>
+              <option value="Payments">Payments</option>
+              <option value="Appointments">Appointments</option>
+              <option value="Reminders">Reminders</option>
+              <option value="Holidays">Festivals & Holidays</option>
+            </select>
             <button
               type="button"
               className="btn-calendar-nav"
@@ -307,12 +350,38 @@ export default function InteractiveCalendar({
           </div>
         </div>
 
-        {holidayNotice && activeYearHolidays.length === 0 && !loadingYearHolidays && (
-          <div className="calendar-status-banner info-banner" role="status">
-            <span className="status-banner-icon">💡</span>
-            <span className="status-banner-text">
-              Calendarific API key setup: Set <code>CALENDARIFIC_API_KEY</code> in <code>.env.local</code> to fetch live holidays for {currentYear}. Personal schedule and tasks remain active.
-            </span>
+        {activeHolidayError && activeYearHolidays.length === 0 && !loadingYearHolidays && (
+          <div
+            className="calendar-status-banner info-banner"
+            role="status"
+            style={{ flexWrap: 'wrap', justifyContent: 'space-between' }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '1 1 240px' }}>
+              <span className="status-banner-icon">{isMissingCalendarificConfig ? '💡' : '⚠️'}</span>
+              <span className="status-banner-text">
+                {isMissingCalendarificConfig ? (
+                  <>
+                    Calendarific API key setup: Set <code>CALENDARIFIC_API_KEY</code> in{' '}
+                    <code>.env.local</code> to fetch live holidays for {currentYear}. Personal
+                    schedule and tasks remain active.
+                  </>
+                ) : (
+                  <>
+                    Unable to load holidays for {currentYear}. Please try again. Personal schedule
+                    and tasks remain active.
+                  </>
+                )}
+              </span>
+            </div>
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleRetryHolidays}
+              disabled={loadingYearHolidays}
+              style={{ flexShrink: 0, padding: '5px 12px', fontSize: '12px' }}
+            >
+              Retry Holidays
+            </button>
           </div>
         )}
 
@@ -411,9 +480,20 @@ export default function InteractiveCalendar({
               <span className="details-sub-label">Selected Date Schedule</span>
               <h3 className="details-date-title">{selectedDateFormatted}</h3>
             </div>
-            {selectedDate === todayKey && (
-              <span className="task-badge deadline-today">Today</span>
-            )}
+            <div className="details-header-actions">
+              {selectedDate === todayKey && (
+                <span className="task-badge deadline-today">Today</span>
+              )}
+              {onQuickAddTask && (
+                <button
+                  type="button"
+                  className="btn-primary btn-calendar-add-task"
+                  onClick={() => onQuickAddTask(selectedDate)}
+                >
+                  + Add Task
+                </button>
+              )}
+            </div>
           </div>
 
           <div className="details-content-area">

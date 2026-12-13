@@ -1,15 +1,3 @@
-import {
-  getInitialTasks,
-  getInitialBills,
-  getInitialSubscriptions,
-  getInitialAppointments,
-  getInitialReminders,
-  getInitialVehicles,
-  getInitialWarranties,
-  getInitialDocuments
-} from './sampleData.js';
-
-
 export function parseDate(dateStr) {
   if (!dateStr) return null;
   const s = String(dateStr).trim();
@@ -131,21 +119,6 @@ export function getEventStatusDetails(diffDays, module, time = '', isCompleted =
 }
 
 
-function safeGetLocalStorage(key, fallback) {
-  if (typeof window === 'undefined' || !window.localStorage) return fallback;
-  try {
-    const raw = window.localStorage.getItem(key);
-    if (raw !== null) {
-      const parsed = JSON.parse(raw);
-      if (Array.isArray(parsed)) return parsed;
-    }
-  } catch (err) {
-    console.warn(`Could not read ${key} from localStorage:`, err);
-  }
-  return fallback;
-}
-
-
 function normalizeTitle(title = '') {
   return title
     .toLowerCase()
@@ -244,10 +217,15 @@ export function formatFestivalEvent(festival, targetYear = new Date().getFullYea
 }
 
 
-export function getAllDashboardEvents(tasksProp = null, baseDate = new Date(), festivals = []) {
+export function getAllDashboardEvents(
+  tasksProp = null,
+  baseDate = new Date(),
+  festivals = [],
+  collections = {}
+) {
   const rawEvents = [];
 
-  const tasks = Array.isArray(tasksProp) ? tasksProp : safeGetLocalStorage('tasks', getInitialTasks(baseDate));
+  const tasks = Array.isArray(tasksProp) ? tasksProp : [];
   tasks.forEach(task => {
     if (task.dueDate) {
       rawEvents.push({
@@ -265,10 +243,10 @@ export function getAllDashboardEvents(tasksProp = null, baseDate = new Date(), f
     }
   });
 
-  const vehicles = safeGetLocalStorage('lifeadmin_vehicles', getInitialVehicles(baseDate));
-  const appointments = safeGetLocalStorage('lifeadmin_appointments', getInitialAppointments(baseDate));
+  const vehicles = Array.isArray(collections.vehicles) ? collections.vehicles : [];
+  const appointments = Array.isArray(collections.appointments) ? collections.appointments : [];
 
-  const documents = safeGetLocalStorage('lifeadmin_documents', getInitialDocuments(baseDate));
+  const documents = Array.isArray(collections.documents) ? collections.documents : [];
   documents.forEach(doc => {
     if (doc.expiryDate) {
       // Avoid duplicate event if this document is a vehicle insurance policy matching the vehicle's insuranceExpiry
@@ -347,7 +325,7 @@ export function getAllDashboardEvents(tasksProp = null, baseDate = new Date(), f
     }
   });
 
-  const warranties = safeGetLocalStorage('lifeadmin_warranties', getInitialWarranties(baseDate));
+  const warranties = Array.isArray(collections.warranties) ? collections.warranties : [];
   warranties.forEach(w => {
     const expDate = w.warrantyExpiry || w.expiryDate;
     if (expDate) {
@@ -365,7 +343,7 @@ export function getAllDashboardEvents(tasksProp = null, baseDate = new Date(), f
     }
   });
 
-  const bills = safeGetLocalStorage('lifeadmin_bills', getInitialBills(baseDate));
+  const bills = Array.isArray(collections.bills) ? collections.bills : [];
   bills.forEach(b => {
     if (b.status !== 'Paid' && b.dueDate) {
       rawEvents.push({
@@ -382,7 +360,7 @@ export function getAllDashboardEvents(tasksProp = null, baseDate = new Date(), f
     }
   });
 
-  const subscriptions = safeGetLocalStorage('lifeadmin_subscriptions', getInitialSubscriptions(baseDate));
+  const subscriptions = Array.isArray(collections.subscriptions) ? collections.subscriptions : [];
   subscriptions.forEach(s => {
     const renewalDate = s.nextRenewal || s.renewalDate || s.dueDate;
     if (s.status === 'Active' && renewalDate) {
@@ -417,7 +395,7 @@ export function getAllDashboardEvents(tasksProp = null, baseDate = new Date(), f
     }
   });
 
-  const reminders = safeGetLocalStorage('lifeadmin_reminders', getInitialReminders(baseDate));
+  const reminders = Array.isArray(collections.reminders) ? collections.reminders : [];
   reminders.forEach(r => {
     const remDate = r.date || r.dueDate;
     if (!r.completed && remDate) {

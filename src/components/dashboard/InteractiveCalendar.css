@@ -446,18 +446,46 @@
   }
 }
 
+@media (max-width: 768px) {
+  .calendar-controls-card,
+  .calendar-grid-card,
+  .calendar-details-panel {
+    padding: 14px;
+  }
+
+  .calendar-month-heading {
+    font-size: 17px;
+  }
+}
+
 @media (max-width: 640px) {
+  .calendar-header-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .calendar-nav-buttons {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .calendar-weekdays-row,
   .calendar-days-grid {
     gap: 3px;
   }
 
+  .calendar-weekday-header {
+    font-size: 9.5px;
+  }
+
   .calendar-day-cell {
-    min-height: 54px;
-    padding: 5px 3px;
+    min-height: 46px;
+    padding: 4px 2px;
+    min-width: 0;
   }
 
   .calendar-day-number {
-    font-size: 11.5px;
+    font-size: 11px;
   }
 
   .calendar-event-count-badge {
@@ -466,6 +494,28 @@
 
   .calendar-today-tag {
     display: none;
+  }
+
+  .event-card-top,
+  .holiday-title-header {
+    flex-wrap: wrap;
+  }
+
+  .event-badges-group {
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 480px) {
+  .calendar-controls-card,
+  .calendar-grid-card,
+  .calendar-details-panel {
+    padding: 12px 10px;
+  }
+
+  .calendar-legend-bar {
+    gap: 8px 12px;
+    font-size: 10.5px;
   }
 }
 
@@ -678,6 +728,31 @@
 
 .calendar-attribution-link:hover {
   color: var(--color-text-primary);
+}
+
+.calendar-module-filter {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-page);
+  color: var(--color-text-primary);
+  cursor: pointer;
+}
+
+.details-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.btn-calendar-add-task {
+  padding: 5px 10px;
+  font-size: 11.5px;
+  white-space: nowrap;
 }
 
 
