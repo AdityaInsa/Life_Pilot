@@ -4,9 +4,9 @@ import { Routes, Route, useNavigate } from 'react-router-dom';
 import Layout from './components/Layout';
 import Dashboard from './pages/Dashboard/Dashboard';
 import Tasks from './pages/Tasks/Tasks';
-import Documents from './pages/Documents';
-import Vehicles from './pages/Vehicles';
-import Warranties from './pages/Warranties';
+import DocumentsWarranties from './pages/DocumentsWarranties/DocumentsWarranties';
+import Vehicles from './pages/Vehicles/Vehicles';
+
 import Bills from './components/Bills';
 import Subscriptions from './components/Subscriptions';
 import Appointments from './components/Appointments';
@@ -175,9 +175,9 @@ function App() {
             />
           }
         />
-        <Route path="documents" element={<Documents />} />
+        <Route path="documents" element={<DocumentsWarranties />} />
         <Route path="vehicles" element={<Vehicles />} />
-        <Route path="warranties" element={<Warranties />} />
+        <Route path="warranties" element={<DocumentsWarranties />} />
         <Route path="bills" element={<Bills />} />
         <Route path="subscriptions" element={<Subscriptions />} />
         <Route path="appointments" element={<Appointments />} />
