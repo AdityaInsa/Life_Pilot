@@ -5,7 +5,11 @@ function TaskCard({
   onToggleComplete,
   onDeleteTask,
   onEditTask,
-  isEditing
+  isEditing,
+  documents = [],
+  isSelected = false,
+  onToggleSelect,
+  isBusy = false
 }) {
   const priorityClass =
     task.priority === 'High'
@@ -46,16 +50,8 @@ function TaskCard({
   }
 
   let linkedDocument = null;
-  if (task.documentId) {
-    try {
-      const saved = localStorage.getItem('lifeadmin_documents');
-      const docs = saved ? JSON.parse(saved) : [];
-      if (Array.isArray(docs)) {
-        linkedDocument = docs.find((d) => String(d.id) === String(task.documentId)) || null;
-      }
-    } catch {
-      linkedDocument = null;
-    }
+  if (task.documentId && Array.isArray(documents)) {
+    linkedDocument = documents.find((d) => String(d.id) === String(task.documentId)) || null;
   }
 
   return (
@@ -65,7 +61,19 @@ function TaskCard({
       }`}
     >
       <div className="task-card-header">
-        <h4 className="task-title">{task.title}</h4>
+        <div className="task-title-select-wrap">
+          {onToggleSelect && (
+            <input
+              type="checkbox"
+              className="task-select-checkbox"
+              checked={Boolean(isSelected)}
+              onChange={() => onToggleSelect(task.id)}
+              disabled={isBusy}
+              aria-label={`Select task ${task.title}`}
+            />
+          )}
+          <h4 className="task-title">{task.title}</h4>
+        </div>
 
         <div className="task-badges-group">
           {isEditing && (
@@ -132,6 +140,7 @@ function TaskCard({
                 task.completed ? 'completed' : 'pending'
               }`}
               onClick={() => onToggleComplete(task.id)}
+              disabled={isBusy}
             >
               {task.completed ? 'Mark Incomplete' : '✓ Complete'}
             </button>
@@ -143,6 +152,7 @@ function TaskCard({
                 type="button"
                 className="btn-task-edit"
                 onClick={() => onEditTask(task)}
+                disabled={isBusy}
                 title={`Edit "${task.title}"`}
               >
                 <svg
@@ -167,6 +177,7 @@ function TaskCard({
                 type="button"
                 className="btn-task-delete"
                 onClick={() => onDeleteTask(task.id)}
+                disabled={isBusy}
                 title={`Delete "${task.title}"`}
               >
                 Delete

@@ -8,7 +8,11 @@ function TaskModal({
   editingTask,
   onAddTask,
   onUpdateTask,
-  onError
+  onError,
+  categories,
+  onAddCategory,
+  documents,
+  initialDueDate = ''
 }) {
   useEffect(() => {
     if (!isOpen) return;
@@ -62,12 +66,16 @@ function TaskModal({
 
         <div className="modal-body" style={{ padding: '20px 24px' }}>
           <TaskForm
-            key={editingTask ? editingTask.id : 'new-task'}
+            key={editingTask ? editingTask.id : `new-task-${initialDueDate || 'default'}`}
             editingTask={editingTask}
             onAddTask={onAddTask}
             onUpdateTask={onUpdateTask}
             onCancel={onClose}
             onError={onError}
+            categories={categories}
+            onAddCategory={onAddCategory}
+            documents={documents}
+            initialDueDate={initialDueDate}
             inModal={true}
           />
         </div>

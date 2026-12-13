@@ -1,8 +1,8 @@
 import { useEffect } from 'react';
 
-function TaskDeleteModal({ isOpen, task, onClose, onConfirm }) {
+function TaskDeleteModal({ isOpen, task, bulkCount = 0, onClose, onConfirm }) {
   useEffect(() => {
-    if (!isOpen || !task) {
+    if (!isOpen || (!task && !bulkCount)) {
       return undefined;
     }
 
@@ -22,9 +22,9 @@ function TaskDeleteModal({ isOpen, task, onClose, onConfirm }) {
       document.body.style.overflow = previousOverflow;
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [isOpen, task, onClose]);
+  }, [isOpen, task, bulkCount, onClose]);
 
-  if (!isOpen || !task) {
+  if (!isOpen || (!task && !bulkCount)) {
     return null;
   }
 
@@ -43,7 +43,7 @@ function TaskDeleteModal({ isOpen, task, onClose, onConfirm }) {
       >
         <div className="modal-header">
           <h3 className="modal-title" id="delete-modal-title">
-            Delete Task
+            {bulkCount > 0 ? `Delete ${bulkCount} ${bulkCount === 1 ? 'Task' : 'Tasks'}` : 'Delete Task'}
           </h3>
 
           <button
@@ -66,8 +66,17 @@ function TaskDeleteModal({ isOpen, task, onClose, onConfirm }) {
               lineHeight: 1.45
             }}
           >
-            Are you sure you want to delete{' '}
-            <strong>"{task.title}"</strong>?
+            {bulkCount > 0 ? (
+              <>
+                Are you sure you want to delete{' '}
+                <strong>{bulkCount} selected {bulkCount === 1 ? 'task' : 'tasks'}</strong>?
+              </>
+            ) : (
+              <>
+                Are you sure you want to delete{' '}
+                <strong>"{task.title}"</strong>?
+              </>
+            )}
           </p>
 
           <div
@@ -81,8 +90,9 @@ function TaskDeleteModal({ isOpen, task, onClose, onConfirm }) {
               lineHeight: 1.4
             }}
           >
-            💡 You will be able to undo this action from the notification
-            message right after deleting.
+            {bulkCount > 0
+              ? '⚠️ Selected tasks will be permanently removed from JSON Server.'
+              : '💡 You will be able to undo this action from the notification message right after deleting.'}
           </div>
         </div>
 

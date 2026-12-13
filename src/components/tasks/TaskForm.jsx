@@ -1,4 +1,5 @@
 import { useState, useEffect } from 'react';
+import { getCurrentUser, getUserRecords, createUserRecord } from '../../services/api';
 
 const DEFAULT_CATEGORIES = ['Work', 'Personal', 'Vehicles', 'Bills', 'Appointments', 'College'];
 
@@ -8,51 +9,68 @@ function TaskForm({
   onUpdateTask,
   onCancel,
   inModal = false,
-  onError
+  onError,
+  categories: propCategories,
+  onAddCategory,
+  documents: propDocuments,
+  initialDueDate = ''
 }) {
-  const [categories, setCategories] = useState(() => {
-    try {
-      const saved = localStorage.getItem('categories');
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed) && parsed.length > 0) {
-          if (editingTask?.category && !parsed.includes(editingTask.category)) {
-            return [...parsed, editingTask.category];
-          }
-          return parsed;
-        }
-      }
-    } catch {
-      return DEFAULT_CATEGORIES;
-    }
-    return DEFAULT_CATEGORIES;
-  });
+  const [localCategories, setLocalCategories] = useState(DEFAULT_CATEGORIES);
+  const [localDocuments, setLocalDocuments] = useState([]);
 
   const [title, setTitle] = useState(editingTask?.title || '');
   const [category, setCategory] = useState(editingTask?.category || '');
   const [priority, setPriority] = useState(editingTask?.priority || '');
-  const [dueDate, setDueDate] = useState(editingTask?.dueDate || '');
+  const [dueDate, setDueDate] = useState(editingTask?.dueDate || initialDueDate || '');
   const [documentId, setDocumentId] = useState(editingTask?.documentId || '');
   const [newCategory, setNewCategory] = useState('');
   const [error, setError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [isAddingCategory, setIsAddingCategory] = useState(false);
 
-  const [storedDocuments] = useState(() => {
-    try {
-      const saved = localStorage.getItem('lifeadmin_documents');
-      const parsed = saved ? JSON.parse(saved) : [];
-      return Array.isArray(parsed) ? parsed : [];
-    } catch {
-      return [];
-    }
-  });
+  const activeCategories = Array.isArray(propCategories) ? propCategories : localCategories;
+  const categories =
+    editingTask?.category && !activeCategories.includes(editingTask.category)
+      ? [...activeCategories, editingTask.category]
+      : activeCategories;
+
+  const storedDocuments = Array.isArray(propDocuments) ? propDocuments : localDocuments;
 
   useEffect(() => {
-    try {
-      localStorage.setItem('categories', JSON.stringify(categories));
-    } catch (e) {
-      void e;
+    const currentUser = getCurrentUser();
+    if (!currentUser?.id) return;
+    let ignore = false;
+
+    if (!Array.isArray(propCategories)) {
+      getUserRecords('taskCategories', currentUser.id)
+        .then((cats) => {
+          if (ignore) return;
+          const names = cats.map((c) => c.name).filter(Boolean);
+          if (names.length > 0) {
+            setLocalCategories(names);
+          }
+        })
+        .catch(() => {
+          void null;
+        });
     }
-  }, [categories]);
+
+    if (!Array.isArray(propDocuments)) {
+      getUserRecords('documents', currentUser.id)
+        .then((docs) => {
+          if (!ignore) {
+            setLocalDocuments(docs);
+          }
+        })
+        .catch(() => {
+          void null;
+        });
+    }
+
+    return () => {
+      ignore = true;
+    };
+  }, [propCategories, propDocuments]);
 
   const showError = (message) => {
     setError(message);
@@ -61,10 +79,11 @@ function TaskForm({
     }
   };
 
-  const handleAddCategory = (event) => {
+  const handleAddCategory = async (event) => {
     if (event) {
       event.preventDefault();
     }
+    if (isAddingCategory) return;
 
     const trimmed = newCategory.trim();
     if (!trimmed) {
@@ -80,10 +99,46 @@ function TaskForm({
       return;
     }
 
-    setCategories((prev) => [...prev, trimmed]);
-    setCategory(trimmed);
-    setNewCategory('');
+    setIsAddingCategory(true);
     setError('');
+    try {
+      let savedName = trimmed;
+      if (onAddCategory) {
+        savedName = await onAddCategory(trimmed);
+      } else {
+        const currentUser = getCurrentUser();
+        if (!currentUser?.id) {
+          throw new Error('Authentication required.');
+        }
+        const existingServerCats = await getUserRecords('taskCategories', currentUser.id);
+        const serverMatch = existingServerCats.find(
+          (c) => (c.name || '').trim().toLowerCase() === trimmed.toLowerCase()
+        );
+        if (serverMatch) {
+          savedName = serverMatch.name;
+        } else {
+          const created = await createUserRecord(
+            'taskCategories',
+            {
+              id: `cat-${currentUser.id}-${Date.now()}`,
+              name: trimmed
+            },
+            currentUser.id
+          );
+          savedName = created.name || trimmed;
+        }
+        setLocalCategories((prev) =>
+          prev.some((c) => c.toLowerCase() === savedName.toLowerCase()) ? prev : [...prev, savedName]
+        );
+      }
+      setCategory(savedName);
+      setNewCategory('');
+      setError('');
+    } catch (err) {
+      showError(err.message || 'Unable to save new category to server.');
+    } finally {
+      setIsAddingCategory(false);
+    }
   };
 
   const handleCancel = () => {
@@ -99,8 +154,9 @@ function TaskForm({
     }
   };
 
-  const handleSubmit = (event) => {
+  const handleSubmit = async (event) => {
     event.preventDefault();
+    if (isSubmitting) return;
     setError('');
 
     const trimmedTitle = title.trim();
@@ -134,29 +190,44 @@ function TaskForm({
       return;
     }
 
+    const parsedDocId = documentId
+      ? /^\d+$/.test(String(documentId))
+        ? Number(documentId)
+        : documentId
+      : null;
+
     const taskData = {
       title: trimmedTitle,
       category,
       priority,
       dueDate,
-      documentId: documentId ? Number(documentId) : null
+      documentId: parsedDocId
     };
 
-    if (editingTask) {
-      if (onUpdateTask) {
-        onUpdateTask({ ...editingTask, ...taskData });
+    setIsSubmitting(true);
+    try {
+      if (editingTask) {
+        if (onUpdateTask) {
+          await onUpdateTask({ ...editingTask, ...taskData });
+        }
+      } else {
+        if (onAddTask) {
+          const nowIso = new Date().toISOString();
+          await onAddTask({
+            id: Date.now(),
+            ...taskData,
+            completed: false,
+            createdAt: nowIso,
+            completedAt: null
+          });
+        }
       }
-    } else {
-      if (onAddTask) {
-        onAddTask({
-          id: Date.now(),
-          ...taskData,
-          completed: false
-        });
-      }
+      handleCancel();
+    } catch (err) {
+      showError(err.message || 'Failed to save task to server.');
+    } finally {
+      setIsSubmitting(false);
     }
-
-    handleCancel();
   };
 
   return (
@@ -252,8 +323,9 @@ function TaskForm({
             type="button"
             className="btn-add-category"
             onClick={handleAddCategory}
+            disabled={isAddingCategory || isSubmitting}
           >
-            + Add Category
+            {isAddingCategory ? 'Adding...' : '+ Add Category'}
           </button>
         </div>
 
@@ -332,8 +404,8 @@ function TaskForm({
             </button>
           )}
 
-          <button type="submit" className="btn-primary">
-            {editingTask ? 'Save Changes' : 'Add Task'}
+          <button type="submit" className="btn-primary" disabled={isSubmitting}>
+            {isSubmitting ? 'Saving...' : editingTask ? 'Save Changes' : 'Add Task'}
           </button>
         </div>
       </form>
