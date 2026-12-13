@@ -7,13 +7,4 @@ export const store = configureStore({
   }
 });
 
-store.subscribe(() => {
-  try {
-    const state = store.getState();
-    localStorage.setItem('tasks', JSON.stringify(state.tasks.tasks));
-  } catch {
-    void null;
-  }
-});
-
 export default store;

@@ -1,73 +1,91 @@
 import { createSlice } from '@reduxjs/toolkit';
-import {
-  getInitialTasks,
-  ensureDemoDataInitialized
-} from '../utils/sampleData.js';
-
-function loadSavedTasks() {
-  if (typeof window === 'undefined') {
-    return getInitialTasks();
-  }
-
-  // Ensure demo dataset is initialized for the current demo version
-  ensureDemoDataInitialized();
-
-  const savedTasks = localStorage.getItem('tasks');
-
-  if (savedTasks !== null) {
-    try {
-      const parsedTasks = JSON.parse(savedTasks);
-      if (Array.isArray(parsedTasks)) {
-        return parsedTasks;
-      }
-    } catch {
-      return getInitialTasks();
-    }
-  }
-
-  return getInitialTasks();
-}
 
 const initialState = {
-  tasks: loadSavedTasks()
+  tasks: [],
+  loading: false,
+  error: null,
+  loadedUserId: null
 };
 
 const tasksSlice = createSlice({
   name: 'tasks',
   initialState,
   reducers: {
+    setTasksLoading: (state, action) => {
+      state.loading = Boolean(action.payload);
+      if (state.loading) {
+        state.error = null;
+      }
+    },
+    setTasksError: (state, action) => {
+      state.loading = false;
+      state.error = action.payload || 'Failed to load tasks from server.';
+    },
+    setTasks: (state, action) => {
+      const payload = action.payload;
+      if (Array.isArray(payload)) {
+        state.tasks = payload;
+        state.loadedUserId = null;
+      } else if (payload && Array.isArray(payload.tasks)) {
+        state.tasks = payload.tasks;
+        state.loadedUserId = payload.userId || null;
+      } else {
+        state.tasks = [];
+        state.loadedUserId = null;
+      }
+      state.loading = false;
+      state.error = null;
+    },
+    clearTasks: (state) => {
+      state.tasks = [];
+      state.loading = false;
+      state.error = null;
+      state.loadedUserId = null;
+    },
     addTask: (state, action) => {
-      state.tasks.push(action.payload);
+      const exists = state.tasks.some((t) => String(t.id) === String(action.payload.id));
+      if (!exists) {
+        state.tasks.push(action.payload);
+      }
     },
     updateTask: (state, action) => {
-      const index = state.tasks.findIndex((task) => task.id === action.payload.id);
+      const index = state.tasks.findIndex((task) => String(task.id) === String(action.payload.id));
       if (index !== -1) {
         state.tasks[index] = { ...state.tasks[index], ...action.payload };
       }
     },
     deleteTask: (state, action) => {
-      state.tasks = state.tasks.filter((task) => task.id !== action.payload);
+      state.tasks = state.tasks.filter((task) => String(task.id) !== String(action.payload));
     },
     toggleTaskComplete: (state, action) => {
-      const task = state.tasks.find((t) => t.id === action.payload);
+      const task = state.tasks.find((t) => String(t.id) === String(action.payload));
       if (task) {
         task.completed = !task.completed;
       }
     },
     setTaskCompleted: (state, action) => {
-      const { id, completed } = action.payload;
-      const task = state.tasks.find((t) => t.id === id);
+      const { id, completed, completedAt } = action.payload;
+      const task = state.tasks.find((t) => String(t.id) === String(id));
       if (task) {
         task.completed = completed;
+        if (completedAt !== undefined) {
+          task.completedAt = completedAt;
+        }
       }
     },
     resetTasks: (state, action) => {
-      state.tasks = Array.isArray(action.payload) ? action.payload : getInitialTasks();
+      state.tasks = Array.isArray(action.payload) ? action.payload : [];
+      state.loading = false;
+      state.error = null;
     }
   }
 });
 
 export const {
+  setTasksLoading,
+  setTasksError,
+  setTasks,
+  clearTasks,
   addTask,
   updateTask,
   deleteTask,
