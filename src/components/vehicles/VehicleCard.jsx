@@ -1,24 +1,18 @@
 import StatusBadge from '../common/StatusBadge/StatusBadge.jsx';
 import { getExpiryStatus } from '../../data/initialData.js';
 
-export default function VehicleCard({ vehicle, onEdit, onDelete, onViewDetails }) {
+export default function VehicleCard({ vehicle, onEdit, onDelete, onViewDetails, documents = [] }) {
   const insuranceStatus = getExpiryStatus(vehicle.insuranceExpiry, 'Valid');
   const pucStatus = getExpiryStatus(vehicle.pucExpiry, 'Valid');
   const serviceStatus = getExpiryStatus(vehicle.serviceDate, 'Valid');
 
-  let linkedDocCount = 0;
-  try {
-    const raw = localStorage.getItem('lifeadmin_documents');
-    if (raw) {
-      const docs = JSON.parse(raw);
-      linkedDocCount = docs.filter(d =>
-        d.vehicleId === vehicle.id ||
-        (d.vehicleDetails && d.vehicleDetails.toLowerCase().includes(vehicle.name.toLowerCase()))
-      ).length;
-    }
-  } catch (err) {
-    console.warn('Could not read documents for vehicle count:', err);
-  }
+  const linkedDocCount = Array.isArray(documents)
+    ? documents.filter(
+        (d) =>
+          String(d.vehicleId) === String(vehicle.id) ||
+          (d.vehicleDetails && d.vehicleDetails.toLowerCase().includes((vehicle.name || '').toLowerCase()))
+      ).length
+    : 0;
 
   return (
     <article className="item-card">

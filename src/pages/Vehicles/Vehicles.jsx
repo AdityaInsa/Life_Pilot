@@ -1,30 +1,95 @@
-import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import StatCard from '../../components/common/StatCard/StatCard.jsx';
 import VehicleCard from '../../components/vehicles/VehicleCard.jsx';
 import RecordDetailModal from '../../components/common/RecordDetailModal/RecordDetailModal.jsx';
-import { getExpiryStatus, INITIAL_VEHICLES } from '../../data/initialData.js';
+import { getExpiryStatus } from '../../data/initialData.js';
+import {
+  getCurrentUser,
+  getUserRecords,
+  createUserRecord,
+  updateUserRecord,
+  deleteUserRecord,
+  getActiveSessionId,
+  isSameActiveSession
+} from '../../services/api.js';
 import './Vehicles.css';
 
 export default function Vehicles() {
-  const [vehicles, setVehicles] = useState(() => {
-    const saved = localStorage.getItem('lifeadmin_vehicles');
-    if (saved !== null) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      } catch {
-        return INITIAL_VEHICLES;
-      }
-    }
-    return INITIAL_VEHICLES;
-  });
+  const { vehicleId } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const currentUser = getCurrentUser();
+  const currentUserId = currentUser?.id || null;
+
+  const [vehicles, setVehicles] = useState([]);
+  const [documents, setDocuments] = useState([]);
+  const [isLoading, setIsLoading] = useState(Boolean(currentUserId));
+  const [loadedUserId, setLoadedUserId] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+
+  const loadVehiclesData = useCallback(async (userId) => {
+    const [vehData, docData] = await Promise.all([
+      getUserRecords('vehicles', userId),
+      getUserRecords('documents', userId)
+    ]);
+    return { vehData, docData };
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem('lifeadmin_vehicles', JSON.stringify(vehicles));
-  }, [vehicles]);
+    if (!currentUserId) return;
 
-  const navigate = useNavigate();
+    let ignore = false;
+    const sessionId = getActiveSessionId();
+    loadVehiclesData(currentUserId)
+      .then(({ vehData, docData }) => {
+        if (ignore || !isSameActiveSession(currentUserId, sessionId)) return;
+        setVehicles(vehData);
+        setDocuments(docData);
+        setLoadedUserId(currentUserId);
+        setLoadError('');
+      })
+      .catch((err) => {
+        if (ignore || !isSameActiveSession(currentUserId, sessionId)) return;
+        setLoadError(err.message || 'Unable to load vehicles from JSON Server.');
+      })
+      .finally(() => {
+        if (!ignore && isSameActiveSession(currentUserId, sessionId)) {
+          setIsLoading(false);
+        }
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [currentUserId, loadVehiclesData]);
+
+  const handleRetryVehicles = async () => {
+    if (!currentUserId || isLoading) return;
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setIsLoading(true);
+    setLoadError('');
+
+    try {
+      const { vehData, docData } = await loadVehiclesData(sessionUserId);
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setVehicles(vehData);
+      setDocuments(docData);
+      setLoadedUserId(sessionUserId);
+      setLoadError('');
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setLoadError(err.message || 'Unable to load vehicles from JSON Server.');
+    } finally {
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        setIsLoading(false);
+      }
+    }
+  };
+
   const [detailModal, setDetailModal] = useState({ isOpen: false, record: null, recordType: 'vehicle' });
 
   const handleOpenDetails = (v) => {
@@ -36,9 +101,47 @@ export default function Vehicles() {
   };
 
   const [searchTerm, setSearchTerm] = useState('');
-  const [showForm, setShowForm] = useState(false);
-  const [editingId, setEditingId] = useState(null);
+  const [isAddFormOpen, setIsAddFormOpen] = useState(false);
+  const [editOverrides, setEditOverrides] = useState({});
   const [errorMessage, setErrorMessage] = useState('');
+
+  const isWaitingForVehicles =
+    Boolean(currentUserId) &&
+    (isLoading || (loadedUserId !== currentUserId && !loadError));
+
+  const editingVehicle = vehicleId
+    ? vehicles.find(
+        (v) =>
+          String(v.id) === String(vehicleId) &&
+          Boolean(currentUserId) &&
+          v.userId === currentUserId
+      ) || null
+    : null;
+
+  const showForm = isAddFormOpen || Boolean(editingVehicle);
+  const routeVehicleError = location.state?.routeVehicleError || '';
+
+  useEffect(() => {
+    if (!vehicleId || isWaitingForVehicles || editingVehicle) {
+      return;
+    }
+
+    navigate('/vehicles', {
+      replace: true,
+      state: loadError
+        ? undefined
+        : { routeVehicleError: 'The requested vehicle could not be found or is inaccessible.' }
+    });
+  }, [vehicleId, isWaitingForVehicles, editingVehicle, loadError, navigate]);
+
+  const handleCloseForm = useCallback(() => {
+    setIsAddFormOpen(false);
+    setEditOverrides({});
+    setErrorMessage('');
+    if (vehicleId) {
+      navigate('/vehicles');
+    }
+  }, [vehicleId, navigate]);
 
   useEffect(() => {
     if (!showForm) return;
@@ -47,7 +150,7 @@ export default function Vehicles() {
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
-        setShowForm(false);
+        handleCloseForm();
       }
     };
 
@@ -57,7 +160,7 @@ export default function Vehicles() {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showForm]);
+  }, [showForm, handleCloseForm]);
 
   const [formData, setFormData] = useState({
     name: '',
@@ -68,6 +171,19 @@ export default function Vehicles() {
     insuranceExpiry: '',
     pucExpiry: ''
   });
+
+  const activeFormData = editingVehicle
+    ? {
+        name: editingVehicle.name || '',
+        vehicleNumber: editingVehicle.vehicleNumber || '',
+        type: editingVehicle.type || 'Car',
+        purchaseDate: editingVehicle.purchaseDate || '',
+        serviceDate: editingVehicle.serviceDate || '',
+        insuranceExpiry: editingVehicle.insuranceExpiry || '',
+        pucExpiry: editingVehicle.pucExpiry || '',
+        ...editOverrides
+      }
+    : formData;
 
   const totalVehicles = vehicles.length;
   const serviceDueCount = vehicles.filter(v => getExpiryStatus(v.serviceDate) === 'Expiring Soon' || getExpiryStatus(v.serviceDate) === 'Expired').length;
@@ -83,56 +199,134 @@ export default function Vehicles() {
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-    setFormData({ ...formData, [name]: value });
+    if (editingVehicle) {
+      setEditOverrides((prev) => ({ ...prev, [name]: value }));
+    } else {
+      setFormData((prev) => ({ ...prev, [name]: value }));
+    }
   };
 
   const handleOpenAddForm = () => {
-    setEditingId(null);
+    setEditOverrides({});
+    if (vehicleId) {
+      navigate('/vehicles');
+    }
     setFormData({ name: '', vehicleNumber: '', type: 'Car', purchaseDate: '', serviceDate: '', insuranceExpiry: '', pucExpiry: '' });
-    setShowForm(true);
+    setIsAddFormOpen(true);
     setErrorMessage('');
   };
 
   const handleEditClick = (v) => {
-    setEditingId(v.id);
-    setFormData({
-      name: v.name,
-      vehicleNumber: v.vehicleNumber,
-      type: v.type,
-      purchaseDate: v.purchaseDate,
-      serviceDate: v.serviceDate,
-      insuranceExpiry: v.insuranceExpiry,
-      pucExpiry: v.pucExpiry
-    });
-    setShowForm(true);
+    if (!v || !v.id) return;
+    setIsAddFormOpen(false);
+    setEditOverrides({});
     setErrorMessage('');
+    navigate(`/vehicles/${v.id}/edit`);
   };
 
-  const handleDelete = (id) => {
-    setVehicles(vehicles.filter(v => v.id !== id));
+  const handleDelete = async (id) => {
+    if (!currentUserId) return;
+    const target = vehicles.find((v) => String(v.id) === String(id));
+    if (!target) return;
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setActionError('');
+
+    try {
+      await deleteUserRecord('vehicles', id, sessionUserId, target);
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      if (String(editingVehicle?.id) === String(id)) {
+        handleCloseForm();
+      }
+      setVehicles((prev) => prev.filter((v) => String(v.id) !== String(id)));
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setActionError(err.message || 'Unable to delete vehicle.');
+    }
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
-    if (!formData.name.trim() || !formData.vehicleNumber.trim()) {
+    if (isSubmitting) return;
+    const trimmedName = activeFormData.name.trim();
+    const trimmedNumber = activeFormData.vehicleNumber.trim();
+    if (!trimmedName || !trimmedNumber) {
       setErrorMessage('Vehicle Name and Vehicle Number are required!');
       return;
     }
 
-    if (editingId) {
-      setVehicles(vehicles.map(v =>
-        v.id === editingId ? { ...v, ...formData } : v
-      ));
-    } else {
-      const newVehicle = {
-        id: Date.now(),
-        ...formData
-      };
-      setVehicles([...vehicles, newVehicle]);
+    const duplicate = vehicles.find(
+      (v) =>
+        String(v.id) !== String(editingVehicle?.id || '') &&
+        (v.vehicleNumber || '').trim().toUpperCase() === trimmedNumber.toUpperCase()
+    );
+    if (duplicate) {
+      setErrorMessage('A vehicle with this Vehicle Number already exists.');
+      return;
     }
 
-    setShowForm(false);
-    setFormData({ name: '', vehicleNumber: '', type: 'Car', purchaseDate: '', serviceDate: '', insuranceExpiry: '', pucExpiry: '' });
+    if (!currentUserId) {
+      setErrorMessage('Authentication required. Please log in again.');
+      return;
+    }
+
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setIsSubmitting(true);
+    setErrorMessage('');
+
+    try {
+      if (editingVehicle) {
+        const { id: targetVehicleId, ...vehicleUpdates } = {
+          id: editingVehicle.id,
+          ...activeFormData,
+          name: trimmedName,
+          vehicleNumber: trimmedNumber
+        };
+        const updated = await updateUserRecord(
+          'vehicles',
+          targetVehicleId,
+          vehicleUpdates,
+          sessionUserId,
+          editingVehicle
+        );
+        if (!isSameActiveSession(sessionUserId, sessionId)) return;
+        setVehicles((prev) =>
+          prev.map((v) => (String(v.id) === String(targetVehicleId) ? updated : v))
+        );
+      } else {
+        const created = await createUserRecord(
+          'vehicles',
+          {
+            id: Date.now(),
+            ...activeFormData,
+            name: trimmedName,
+            vehicleNumber: trimmedNumber
+          },
+          sessionUserId
+        );
+        if (!isSameActiveSession(sessionUserId, sessionId)) return;
+        setVehicles((prev) => [...prev, created]);
+      }
+
+      handleCloseForm();
+      setFormData({
+        name: '',
+        vehicleNumber: '',
+        type: 'Car',
+        purchaseDate: '',
+        serviceDate: '',
+        insuranceExpiry: '',
+        pucExpiry: ''
+      });
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setErrorMessage(err.message || 'Unable to save vehicle to JSON Server.');
+    } finally {
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        setIsSubmitting(false);
+      }
+    }
   };
 
   return (
@@ -184,7 +378,7 @@ export default function Vehicles() {
       {showForm && (
         <div
           className="modal-overlay"
-          onClick={() => setShowForm(false)}
+          onClick={handleCloseForm}
           role="dialog"
           aria-modal="true"
           aria-labelledby="vehicle-modal-title"
@@ -195,12 +389,12 @@ export default function Vehicles() {
           >
             <div className="modal-header">
               <h3 className="modal-title" id="vehicle-modal-title">
-                {editingId ? 'Edit Vehicle' : 'Add New Vehicle'}
+                {editingVehicle ? 'Edit Vehicle' : 'Add New Vehicle'}
               </h3>
               <button
                 type="button"
                 className="modal-close-btn"
-                onClick={() => setShowForm(false)}
+                onClick={handleCloseForm}
                 aria-label="Close modal"
               >
                 ✕
@@ -233,7 +427,7 @@ export default function Vehicles() {
                       id="vehicle-name"
                       type="text"
                       name="name"
-                      value={formData.name}
+                      value={activeFormData.name}
                       onChange={handleInputChange}
                       placeholder="e.g. Honda City"
                     />
@@ -245,7 +439,7 @@ export default function Vehicles() {
                       id="vehicle-number"
                       type="text"
                       name="vehicleNumber"
-                      value={formData.vehicleNumber}
+                      value={activeFormData.vehicleNumber}
                       onChange={handleInputChange}
                       placeholder="e.g. KA01 AB 1234"
                     />
@@ -256,7 +450,7 @@ export default function Vehicles() {
                     <select
                       id="vehicle-type"
                       name="type"
-                      value={formData.type}
+                      value={activeFormData.type}
                       onChange={handleInputChange}
                     >
                       <option value="Car">Car</option>
@@ -272,7 +466,7 @@ export default function Vehicles() {
                       id="vehicle-purchase-date"
                       type="date"
                       name="purchaseDate"
-                      value={formData.purchaseDate}
+                      value={activeFormData.purchaseDate}
                       onChange={handleInputChange}
                     />
                   </div>
@@ -283,7 +477,7 @@ export default function Vehicles() {
                       id="vehicle-service-date"
                       type="date"
                       name="serviceDate"
-                      value={formData.serviceDate}
+                      value={activeFormData.serviceDate}
                       onChange={handleInputChange}
                     />
                   </div>
@@ -294,7 +488,7 @@ export default function Vehicles() {
                       id="vehicle-insurance-expiry"
                       type="date"
                       name="insuranceExpiry"
-                      value={formData.insuranceExpiry}
+                      value={activeFormData.insuranceExpiry}
                       onChange={handleInputChange}
                     />
                   </div>
@@ -305,7 +499,7 @@ export default function Vehicles() {
                       id="vehicle-puc-expiry"
                       type="date"
                       name="pucExpiry"
-                      value={formData.pucExpiry}
+                      value={activeFormData.pucExpiry}
                       onChange={handleInputChange}
                     />
                   </div>
@@ -314,16 +508,18 @@ export default function Vehicles() {
                 <div className="vehicle-form-actions">
                   <button
                     type="button"
-                    onClick={() => setShowForm(false)}
+                    onClick={handleCloseForm}
                     className="btn-secondary"
+                    disabled={isSubmitting}
                   >
                     Cancel
                   </button>
                   <button
                     type="submit"
                     className="btn-primary"
+                    disabled={isSubmitting}
                   >
-                    {editingId ? 'Save Changes' : 'Add Vehicle'}
+                    {isSubmitting ? 'Saving...' : editingVehicle ? 'Save Changes' : 'Add Vehicle'}
                   </button>
                 </div>
               </form>
@@ -332,7 +528,55 @@ export default function Vehicles() {
         </div>
       )}
 
-      {filteredVehicles.length === 0 ? (
+      {(loadError || actionError || routeVehicleError) && (
+        <div
+          role="alert"
+          style={{
+            color: 'var(--color-error)',
+            backgroundColor: 'var(--color-error-bg)',
+            padding: '10px 14px',
+            borderRadius: 'var(--radius-btn)',
+            fontSize: '13px',
+            fontWeight: 600,
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span>⚠️ {routeVehicleError || loadError || actionError}</span>
+          {loadError && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleRetryVehicles}
+              disabled={isLoading}
+              style={{ flexShrink: 0, padding: '6px 12px', fontSize: '12px' }}
+            >
+              {isLoading ? 'Retrying...' : 'Retry'}
+            </button>
+          )}
+        </div>
+      )}
+
+      {(isLoading || isWaitingForVehicles) && vehicles.length === 0 ? (
+        <div className="empty-tasks-card">
+          <p>Loading vehicles from JSON Server...</p>
+        </div>
+      ) : loadError && vehicles.length === 0 ? (
+        <div className="empty-tasks-card">
+          <p>Unable to load vehicles from JSON Server. Please try again.</p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={handleRetryVehicles}
+            disabled={isLoading}
+          >
+            {isLoading ? 'Retrying...' : 'Retry'}
+          </button>
+        </div>
+      ) : filteredVehicles.length === 0 ? (
         <div className="empty-tasks-card">
           <p>No vehicles found. Click "+ Add Vehicle" to register one.</p>
         </div>
@@ -342,6 +586,7 @@ export default function Vehicles() {
             <VehicleCard
               key={v.id}
               vehicle={v}
+              documents={documents}
               onEdit={handleEditClick}
               onDelete={handleDelete}
               onViewDetails={handleOpenDetails}
