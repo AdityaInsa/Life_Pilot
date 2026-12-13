@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { uploadAndExtractDocument, validateDocumentFile } from '../../services/extractionService.js';
 import { parseDocumentInfo, generateSuggestedTask } from '../../utils/pdfExtractor.js';
+import { getCurrentUser, createUserRecord } from '../../services/api.js';
 import './PdfUploadModal.css';
 
 
@@ -27,6 +28,8 @@ export default function PdfUploadModal({
   const [extractedResult, setExtractedResult] = useState(null);
   const [copiedText, setCopiedText] = useState(false);
   const [saveError, setSaveError] = useState('');
+  const [isSavingDoc, setIsSavingDoc] = useState(false);
+  const [isCreatingTask, setIsCreatingTask] = useState(false);
 
   const [docForm, setDocForm] = useState({
     name: '',
@@ -308,38 +311,50 @@ export default function PdfUploadModal({
     });
   };
 
-  const handleCreateTask = () => {
+  const handleCreateTask = async () => {
+    if (isCreatingTask) return;
     if (!taskForm.title.trim() || !taskForm.dueDate) {
       setTaskNotice('Please specify both a task title and a valid due date.');
       return;
     }
 
+    const nowIso = new Date().toISOString();
     const newTask = {
       id: Date.now(),
       title: taskForm.title.trim(),
       category: taskForm.category || 'College',
       priority: taskForm.priority || 'High',
       dueDate: taskForm.dueDate,
-      completed: false
+      completed: false,
+      createdAt: nowIso,
+      completedAt: null
     };
 
-    if (onAddTask) {
-      onAddTask(newTask);
-    } else {
-      try {
-        const stored = JSON.parse(localStorage.getItem('tasks') || '[]');
-        localStorage.setItem('tasks', JSON.stringify([...stored, newTask]));
-      } catch (e) {
-        console.error('Failed to save task to localStorage:', e);
+    setIsCreatingTask(true);
+    setTaskNotice('');
+    try {
+      if (onAddTask) {
+        await onAddTask(newTask);
+      } else {
+        const currentUser = getCurrentUser();
+        if (!currentUser?.id) {
+          throw new Error('Authentication required. Please log in again.');
+        }
+        await createUserRecord('tasks', newTask, currentUser.id);
       }
-    }
 
-    setTaskCreated(true);
-    setTaskNotice('Renewal reminder task created successfully! It is now visible on your Tasks page.');
+      setTaskCreated(true);
+      setTaskNotice('Renewal reminder task created successfully! It is now visible on your Tasks page.');
+    } catch (err) {
+      setTaskNotice(err.message || 'Failed to save renewal task to JSON Server.');
+    } finally {
+      setIsCreatingTask(false);
+    }
   };
 
-  const handleSaveDocument = (e) => {
+  const handleSaveDocument = async (e) => {
     e.preventDefault();
+    if (isSavingDoc) return;
     if (!docForm.name.trim() || !docForm.expiryDate) {
       setSaveError('Document Name and Expiry Date are required.');
       return;
@@ -357,11 +372,18 @@ export default function PdfUploadModal({
       notes: docForm.notes.trim()
     };
 
-    if (onSaveDocument) {
-      onSaveDocument(newDoc);
+    setIsSavingDoc(true);
+    setSaveError('');
+    try {
+      if (onSaveDocument) {
+        await onSaveDocument(newDoc);
+      }
+      onClose();
+    } catch (err) {
+      setSaveError(err.message || 'Unable to save document to JSON Server.');
+    } finally {
+      setIsSavingDoc(false);
     }
-
-    onClose();
   };
 
   if (!isOpen) return null;
@@ -753,6 +775,7 @@ export default function PdfUploadModal({
             type="button"
             className="btn-secondary"
             onClick={handleModalClose}
+            disabled={isSavingDoc}
           >
             Cancel
           </button>
@@ -760,8 +783,9 @@ export default function PdfUploadModal({
             type="button"
             className="btn-primary"
             onClick={handleSaveDocument}
+            disabled={isSavingDoc}
           >
-            Save Document
+            {isSavingDoc ? 'Saving...' : 'Save Document'}
           </button>
         </footer>
       </div>

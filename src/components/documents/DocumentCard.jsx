@@ -7,7 +7,8 @@ export default function DocumentCard({
   onEdit,
   onDelete,
   onViewDetails,
-  onPreview
+  onPreview,
+  vehicles = []
 }) {
   const category = document.category || document.type || 'Other';
   const categoryIcon = CATEGORY_ICONS[category] || '📄';
@@ -19,17 +20,9 @@ export default function DocumentCard({
 
   let legacyVehicleName = null;
   if (!linkedRecords.some(r => r.module === 'Vehicles')) {
-    if (document.vehicleId) {
-      try {
-        const raw = localStorage.getItem('lifeadmin_vehicles');
-        if (raw) {
-          const vehicles = JSON.parse(raw);
-          const match = vehicles.find(v => v.id === document.vehicleId);
-          if (match) legacyVehicleName = match.name;
-        }
-      } catch (err) {
-        console.warn('Could not read vehicle details:', err);
-      }
+    if (document.vehicleId && Array.isArray(vehicles)) {
+      const match = vehicles.find((v) => String(v.id) === String(document.vehicleId));
+      if (match) legacyVehicleName = match.name;
     } else if (document.vehicleDetails) {
       legacyVehicleName = document.vehicleDetails;
     }
