@@ -1,5 +1,6 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { prepareAttachmentForServer } from '../../services/api.js';
 import { extractTextFromPdf } from '../../utils/pdfExtractor.js';
 import {
   extractWarrantyInfo,
@@ -20,6 +21,7 @@ export default function WarrantyScannerModal({
   const [filePreviewUrl, setFilePreviewUrl] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [analysisMode, setAnalysisMode] = useState('');
   const [analysisError, setAnalysisError] = useState('');
 
@@ -285,8 +287,9 @@ export default function WarrantyScannerModal({
     });
   };
 
-  const handleConfirmSubmit = (e) => {
+  const handleConfirmSubmit = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
 
     const errors = {};
     if (!reviewForm.productName.trim()) {
@@ -307,7 +310,7 @@ export default function WarrantyScannerModal({
       return;
     }
 
-    const attachmentPayload = file ? {
+    const rawAttachmentPayload = file ? {
       name: file.name,
       type: file.type || 'application/pdf',
       size: file.size || 0,
@@ -315,6 +318,10 @@ export default function WarrantyScannerModal({
       uploadedAt: new Date().toISOString(),
       isDemo: analysisMode.includes('demo')
     } : null;
+
+    const attachmentPayload = rawAttachmentPayload
+      ? prepareAttachmentForServer(rawAttachmentPayload, 'war')
+      : null;
 
     const warrantyPayload = {
       productName: reviewForm.productName.trim(),
@@ -330,15 +337,22 @@ export default function WarrantyScannerModal({
       attachment: attachmentPayload
     };
 
-    onConfirmWarranty({
-      warrantyData: warrantyPayload,
-      linkAction: reviewForm.linkAction,
-      targetWarrantyId: reviewForm.targetWarrantyId,
-      createReminder: reviewForm.createReminder,
-      reminderPriority: reviewForm.reminderPriority
-    });
-
-    handleModalClose();
+    setIsSaving(true);
+    setAnalysisError('');
+    try {
+      await onConfirmWarranty({
+        warrantyData: warrantyPayload,
+        linkAction: reviewForm.linkAction,
+        targetWarrantyId: reviewForm.targetWarrantyId,
+        createReminder: reviewForm.createReminder,
+        reminderPriority: reviewForm.reminderPriority
+      });
+      handleModalClose();
+    } catch (err) {
+      setAnalysisError(err.message || 'Unable to save warranty to JSON Server.');
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   if (!isOpen) return null;
@@ -901,6 +915,7 @@ export default function WarrantyScannerModal({
             type="button"
             className="btn-secondary"
             onClick={handleModalClose}
+            disabled={isSaving}
           >
             Cancel
           </button>
@@ -908,8 +923,11 @@ export default function WarrantyScannerModal({
             type="submit"
             form="warranty-scanner-form"
             className="btn-primary"
+            disabled={isSaving}
           >
-            {reviewForm.linkAction === 'existing'
+            {isSaving
+              ? 'Saving...'
+              : reviewForm.linkAction === 'existing'
               ? 'Confirm & Update Warranty'
               : 'Confirm & Save Warranty'}
           </button>

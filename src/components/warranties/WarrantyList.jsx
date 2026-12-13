@@ -5,7 +5,8 @@ export default function WarrantyList({
   onEdit,
   onDelete,
   onViewDetails,
-  onViewAttachment
+  onViewAttachment,
+  vehicles = []
 }) {
   if (warranties.length === 0) {
     return (
@@ -25,6 +26,7 @@ export default function WarrantyList({
           onDelete={onDelete}
           onViewDetails={onViewDetails}
           onViewAttachment={onViewAttachment}
+          vehicles={vehicles}
         />
       ))}
     </div>

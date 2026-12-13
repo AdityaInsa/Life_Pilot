@@ -1,5 +1,6 @@
 
 import { useEffect } from 'react';
+import { resolveAttachmentDataUrl } from '../../services/api.js';
 
 export default function WarrantyAttachmentModal({
   isOpen,
@@ -31,15 +32,16 @@ export default function WarrantyAttachmentModal({
 
   const isImage = attachment.type?.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(attachment.name || '');
   const isPdf = attachment.type === 'application/pdf' || /\.pdf$/i.test(attachment.name || '');
+  const attachmentUrl = resolveAttachmentDataUrl(attachment);
 
   const handleOpenInNewTab = () => {
-    if (attachment.dataUrl) {
+    if (attachmentUrl) {
       const win = window.open();
       if (win) {
         if (isImage) {
-          win.document.write(`<img src="${attachment.dataUrl}" style="max-width: 100%; height: auto; display: block; margin: 20px auto; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" />`);
+          win.document.write(`<img src="${attachmentUrl}" style="max-width: 100%; height: auto; display: block; margin: 20px auto; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.15);" />`);
         } else {
-          win.location.href = attachment.dataUrl;
+          win.location.href = attachmentUrl;
         }
       }
     }
@@ -99,10 +101,10 @@ export default function WarrantyAttachmentModal({
           alignItems: 'center',
           backgroundColor: '#faf9f5'
         }}>
-          {isImage && attachment.dataUrl ? (
+          {isImage && attachmentUrl ? (
             <div style={{ width: '100%', textAlign: 'center', margin: 'auto' }}>
               <img
-                src={attachment.dataUrl}
+                src={attachmentUrl}
                 alt={attachment.name || 'Warranty document preview'}
                 style={{
                   maxWidth: '100%',
@@ -113,10 +115,10 @@ export default function WarrantyAttachmentModal({
                 }}
               />
             </div>
-          ) : isPdf && attachment.dataUrl ? (
+          ) : isPdf && attachmentUrl ? (
             <div style={{ width: '100%', height: '400px' }}>
               <iframe
-                src={attachment.dataUrl}
+                src={attachmentUrl}
                 title={attachment.name || 'PDF Preview'}
                 style={{
                   width: '100%',
@@ -158,7 +160,7 @@ export default function WarrantyAttachmentModal({
             {attachment.size ? formatFileSize(attachment.size) : 'Attached Document'}
           </div>
           <div style={{ display: 'flex', gap: '10px' }}>
-            {attachment.dataUrl && (
+            {attachmentUrl && (
               <button
                 type="button"
                 className="btn-secondary"

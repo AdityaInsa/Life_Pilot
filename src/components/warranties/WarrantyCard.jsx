@@ -6,23 +6,16 @@ export default function WarrantyCard({
   onEdit,
   onDelete,
   onViewDetails,
-  onViewAttachment
+  onViewAttachment,
+  vehicles = []
 }) {
   const status = getExpiryStatus(warranty.warrantyExpiry, 'Active');
   const remainingDays = getRemainingDaysText(warranty.warrantyExpiry);
 
   let linkedVehicleName = null;
-  if (warranty.vehicleId) {
-    try {
-      const raw = localStorage.getItem('lifeadmin_vehicles');
-      if (raw) {
-        const vehicles = JSON.parse(raw);
-        const match = vehicles.find(v => v.id === warranty.vehicleId);
-        if (match) linkedVehicleName = match.name;
-      }
-    } catch {
-      void null;
-    }
+  if (warranty.vehicleId && Array.isArray(vehicles)) {
+    const match = vehicles.find((v) => String(v.id) === String(warranty.vehicleId));
+    if (match) linkedVehicleName = match.name;
   }
 
   return (
