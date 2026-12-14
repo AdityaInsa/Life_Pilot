@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState } from 'react';
 import { getRankedActionItems } from '../../utils/actionRanking.js';
 import './SmartActionCenter.css';
 
@@ -11,32 +11,56 @@ export default function SmartActionCenter({
   onNavigate
 }) {
   const [showExpanded, setShowExpanded] = useState(false);
-  const [filterPriority, setFilterPriority] = useState('All');
+  const [moduleFilter, setModuleFilter] = useState('All');
+  const [urgencyFilter, setUrgencyFilter] = useState('All');
 
-  const rankedItems = useMemo(() => {
-    return getRankedActionItems(tasks, allEvents);
-  }, [tasks, allEvents]);
+  const rankedItems = getRankedActionItems(tasks, allEvents);
 
-  const filteredRankedItems = useMemo(() => {
-    if (filterPriority === 'High') {
-      return rankedItems.filter(item => item.priority === 'High');
+  const filteredRankedItems = rankedItems.filter((item) => {
+    if (moduleFilter !== 'All') {
+      if (moduleFilter === 'Payments') {
+        if (item.module !== 'Bills' && item.module !== 'Subscriptions') {
+          return false;
+        }
+      } else if (item.module !== moduleFilter) {
+        return false;
+      }
     }
-    return rankedItems;
-  }, [rankedItems, filterPriority]);
 
-  const queueStats = useMemo(() => {
-    let overdue = 0;
-    let today = 0;
-    let highAttention = 0;
+    if (urgencyFilter === 'high') {
+      return item.priority === 'High';
+    }
+    if (urgencyFilter === 'overdue') {
+      return item.score?.urgencyTier === 'overdue';
+    }
+    if (urgencyFilter === 'today') {
+      return item.score?.urgencyTier === 'today';
+    }
+    if (urgencyFilter === 'soon') {
+      return item.diffDays !== null && item.diffDays >= 0 && item.diffDays <= 7;
+    }
 
-    rankedItems.forEach(item => {
-      if (item.diffDays !== null && item.diffDays < 0) overdue++;
-      else if (item.diffDays === 0) today++;
-      else if (item.diffDays === 1 || item.diffDays === 2) highAttention++;
-    });
+    return true;
+  });
 
-    return { overdue, today, highAttention, total: rankedItems.length };
-  }, [rankedItems]);
+  const isActionFiltered = moduleFilter !== 'All' || urgencyFilter !== 'All';
+
+  let overdueCount = 0;
+  let todayCount = 0;
+  let highAttentionCount = 0;
+
+  rankedItems.forEach((item) => {
+    if (item.diffDays !== null && item.diffDays < 0) overdueCount++;
+    else if (item.diffDays === 0) todayCount++;
+    else if (item.diffDays === 1 || item.diffDays === 2) highAttentionCount++;
+  });
+
+  const queueStats = {
+    overdue: overdueCount,
+    today: todayCount,
+    highAttention: highAttentionCount,
+    total: rankedItems.length
+  };
 
   const VISIBLE_LIMIT = showExpanded ? 10 : 5;
   const visibleItems = filteredRankedItems.slice(0, VISIBLE_LIMIT);
@@ -80,21 +104,59 @@ export default function SmartActionCenter({
 
       
       <div className="action-center-filter-row">
-        <div className="action-filter-chips">
-          <button
-            type="button"
-            className={`action-filter-btn ${filterPriority === 'All' ? 'active' : ''}`}
-            onClick={() => setFilterPriority('All')}
-          >
-            All Actions ({rankedItems.length})
-          </button>
-          <button
-            type="button"
-            className={`action-filter-btn ${filterPriority === 'High' ? 'active' : ''}`}
-            onClick={() => setFilterPriority('High')}
-          >
-            High Priority Only ({rankedItems.filter(i => i.priority === 'High').length})
-          </button>
+        <div className="action-filter-controls">
+          <label className="action-filter-field">
+            <span>Module</span>
+            <select
+              aria-label="Filter actions by module"
+              value={moduleFilter}
+              onChange={(e) => {
+                setModuleFilter(e.target.value);
+                setShowExpanded(false);
+              }}
+            >
+              <option value="All">All Modules</option>
+              <option value="Tasks">Tasks</option>
+              <option value="Vehicles">Vehicles</option>
+              <option value="Documents">Documents</option>
+              <option value="Warranties">Warranties</option>
+              <option value="Payments">Payments</option>
+              <option value="Appointments">Appointments</option>
+              <option value="Reminders">Reminders</option>
+            </select>
+          </label>
+
+          <label className="action-filter-field">
+            <span>Urgency</span>
+            <select
+              aria-label="Filter actions by urgency"
+              value={urgencyFilter}
+              onChange={(e) => {
+                setUrgencyFilter(e.target.value);
+                setShowExpanded(false);
+              }}
+            >
+              <option value="All">All Urgency Levels</option>
+              <option value="overdue">Overdue</option>
+              <option value="today">Due Today</option>
+              <option value="soon">Due Within 7 Days</option>
+              <option value="high">High Priority Only</option>
+            </select>
+          </label>
+
+          {isActionFiltered && (
+            <button
+              type="button"
+              className="action-filter-btn"
+              onClick={() => {
+                setModuleFilter('All');
+                setUrgencyFilter('All');
+                setShowExpanded(false);
+              }}
+            >
+              Reset Filters
+            </button>
+          )}
         </div>
 
         <span className="action-showing-text">
@@ -204,10 +266,12 @@ export default function SmartActionCenter({
       ) : (
         <div className="action-center-empty">
           <div className="action-empty-icon">🎉</div>
-          <h4 className="action-empty-title">All caught up!</h4>
+          <h4 className="action-empty-title">
+            {isActionFiltered && rankedItems.length > 0 ? 'No matching actions' : 'All caught up!'}
+          </h4>
           <p className="action-empty-desc">
-            {filterPriority === 'High'
-              ? 'No high-priority actions requiring immediate attention right now.'
+            {isActionFiltered && rankedItems.length > 0
+              ? 'No actions match the selected module or urgency filters.'
               : 'There are no overdue items, pending deadlines, or outstanding tasks right now.'}
           </p>
         </div>
