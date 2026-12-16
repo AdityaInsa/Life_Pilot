@@ -1,0 +1,337 @@
+/* CentralDocPreviewModal.css — Document Preview Modal Styles */
+
+.doc-preview-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(24, 24, 24, 0.55);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  z-index: 1050;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+}
+
+.doc-preview-container {
+  background-color: var(--color-bg-card, #FFFFFF);
+  border: 1px solid var(--color-border, #E5E2D9);
+  border-radius: var(--radius-card, 14px);
+  max-width: 820px;
+  width: 100%;
+  max-height: 90vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.15);
+  overflow: hidden;
+}
+
+.doc-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 18px 24px;
+  border-bottom: 1px solid var(--color-border, #E5E2D9);
+  background-color: var(--color-bg-card, #FFFFFF);
+}
+
+.doc-preview-title-block {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.doc-preview-title-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.doc-preview-cat-icon {
+  font-size: 18px;
+}
+
+.doc-preview-title {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--color-text-primary, #242424);
+  margin: 0;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.doc-preview-subtitle {
+  font-size: 12.5px;
+  color: var(--color-text-secondary, #777777);
+  margin: 0;
+}
+
+.doc-preview-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.doc-preview-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  font-size: 12px;
+}
+
+.doc-preview-close-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--color-text-secondary, #777777);
+  font-size: 16px;
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-btn, 8px);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+}
+
+.doc-preview-close-btn:hover {
+  background-color: var(--color-soft-gray, #ECEAE3);
+  color: var(--color-text-primary, #242424);
+}
+
+.doc-preview-body {
+  padding: 20px 24px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.doc-preview-display {
+  background-color: var(--color-bg-page, #F5F4EF);
+  border: 1px solid var(--color-border, #E5E2D9);
+  border-radius: var(--radius-card, 12px);
+  min-height: 280px;
+  max-height: 500px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.doc-preview-iframe-wrapper {
+  width: 100%;
+  height: 480px;
+}
+
+.doc-preview-iframe {
+  width: 100%;
+  height: 100%;
+  border: none;
+}
+
+.doc-preview-image-wrapper {
+  padding: 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  max-height: 480px;
+}
+
+.doc-preview-image {
+  max-width: 100%;
+  max-height: 450px;
+  object-fit: contain;
+  border-radius: 8px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+}
+
+.doc-preview-unsupported {
+  text-align: center;
+  padding: 40px 20px;
+}
+
+.doc-unsupported-icon {
+  font-size: 40px;
+  display: block;
+  margin-bottom: 12px;
+}
+
+.doc-preview-meta-card {
+  padding: 30px 24px;
+  width: 100%;
+  text-align: left;
+}
+
+.meta-card-badge-row {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.meta-card-notice {
+  font-size: 13px;
+  color: var(--color-text-secondary, #666);
+  margin-bottom: 20px;
+}
+
+.meta-card-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 12px;
+}
+
+.meta-item {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background-color: var(--color-bg-card, #FFF);
+  padding: 10px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--color-border, #E5E2D9);
+}
+
+.meta-lbl {
+  font-size: 11px;
+  color: var(--color-text-muted, #888);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.meta-val {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--color-text-primary, #242424);
+}
+
+.doc-preview-details-panel {
+  background-color: var(--color-bg-page, #FAF9F6);
+  border: 1px solid var(--color-border, #E5E2D9);
+  border-radius: var(--radius-card, 10px);
+  padding: 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.doc-panel-title {
+  font-size: 13px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--color-text-muted, #777);
+  margin: 0;
+}
+
+.doc-panel-info-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+  gap: 10px;
+}
+
+.doc-panel-field {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.doc-panel-lbl {
+  font-size: 11px;
+  color: var(--color-text-muted, #777);
+}
+
+.doc-panel-val {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--color-text-primary, #242424);
+}
+
+.doc-panel-links-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border, #E5E2D9);
+}
+
+.doc-linked-chips-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.doc-linked-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
+  color: #1e40af;
+  padding: 4px 10px;
+  border-radius: var(--radius-badge, 6px);
+  font-size: 12px;
+}
+
+.doc-chip-module {
+  font-weight: 600;
+}
+
+.doc-chip-name {
+  color: #1e3a8a;
+}
+
+.doc-no-links-text {
+  font-size: 12px;
+  color: var(--color-text-muted, #888);
+  margin: 0;
+  font-style: italic;
+}
+
+.doc-panel-notes {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  padding-top: 8px;
+  border-top: 1px solid var(--color-border, #E5E2D9);
+}
+
+.doc-notes-text {
+  font-size: 12px;
+  color: var(--color-text-secondary, #444);
+  margin: 0;
+  line-height: 1.4;
+}
+
+.doc-preview-footer {
+  display: flex;
+  justify-content: flex-end;
+  padding: 14px 24px;
+  border-top: 1px solid var(--color-border, #E5E2D9);
+  background-color: var(--color-bg-card, #FFFFFF);
+}
+
+@media (max-width: 640px) {
+  .doc-preview-overlay {
+    padding: 10px;
+  }
+
+  .doc-preview-header {
+    flex-wrap: wrap;
+    gap: 10px;
+    padding: 14px;
+  }
+
+  .doc-preview-body,
+  .doc-preview-footer {
+    padding: 14px;
+  }
+
+  .doc-preview-iframe-wrapper {
+    height: 320px;
+  }
+}

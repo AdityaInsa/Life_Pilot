@@ -1,5 +1,8 @@
+import { useNavigate } from 'react-router-dom';
+
 function ReminderCard({ reminder, onToggle, onDelete }) {
-  const { title, date, category, priority, completed } = reminder;
+  const navigate = useNavigate();
+  const { title, date, category, priority, completed, linkedModule } = reminder;
 
   const getPriorityBadgeClass = (level) => {
     switch (level?.toLowerCase()) {
@@ -31,6 +34,31 @@ function ReminderCard({ reminder, onToggle, onDelete }) {
       </div>
 
       <h3 className="reminder-title">{title}</h3>
+
+      {linkedModule && (
+        <div style={{ marginBottom: '10px' }}>
+          <button
+            type="button"
+            style={{
+              padding: '3px 8px',
+              fontSize: '11px',
+              color: '#1e40af',
+              backgroundColor: '#eff6ff',
+              border: '1px solid #bfdbfe',
+              borderRadius: '4px',
+              cursor: 'pointer',
+              fontWeight: 500,
+              display: 'inline-flex',
+              alignItems: 'center',
+              gap: '4px'
+            }}
+            onClick={() => navigate('/' + linkedModule.toLowerCase())}
+            title={`Open linked ${linkedModule} record`}
+          >
+            🔗 Open {linkedModule} Record →
+          </button>
+        </div>
+      )}
 
       <div className="reminder-card-footer">
         <div className="reminder-date-info">

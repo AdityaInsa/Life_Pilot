@@ -5,11 +5,15 @@ function ReminderForm({ onAddReminder }) {
   const [date, setDate] = useState('');
   const [category, setCategory] = useState('Personal');
   const [priority, setPriority] = useState('Medium');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [error, setError] = useState('');
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
 
     if (!title.trim() || !date) {
+      setError('Reminder title and due date are required.');
       return;
     }
 
@@ -19,21 +23,46 @@ function ReminderForm({ onAddReminder }) {
       date,
       category,
       priority,
-      completed: false
+      completed: false,
+      linkedModule: category !== 'Personal' ? category : null
     };
 
-    onAddReminder(newReminder);
-
-    setTitle('');
-    setDate('');
-    setCategory('Personal');
-    setPriority('Medium');
+    setIsSubmitting(true);
+    setError('');
+    try {
+      await onAddReminder(newReminder);
+      setTitle('');
+      setDate('');
+      setCategory('Personal');
+      setPriority('Medium');
+    } catch (err) {
+      setError(err.message || 'Unable to save reminder to JSON Server.');
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
     <section className="reminder-form-card">
       <h3 className="form-heading">Add New Reminder</h3>
       <p className="form-subheading">Create a reminder for important upcoming deadlines or events.</p>
+
+      {error && (
+        <div
+          role="alert"
+          style={{
+            color: 'var(--color-error)',
+            backgroundColor: 'var(--color-error-bg)',
+            padding: '8px 10px',
+            borderRadius: 'var(--radius-btn)',
+            fontSize: '12px',
+            marginBottom: '10px',
+            fontWeight: 600
+          }}
+        >
+          ⚠️ {error}
+        </div>
+      )}
 
       <form onSubmit={handleSubmit} className="reminder-form">
         <div className="form-field">
@@ -102,8 +131,8 @@ function ReminderForm({ onAddReminder }) {
           />
         </div>
 
-        <button type="submit" className="btn-submit-reminder">
-          Add Reminder
+        <button type="submit" className="btn-submit-reminder" disabled={isSubmitting}>
+          {isSubmitting ? 'Adding...' : 'Add Reminder'}
         </button>
       </form>
     </section>

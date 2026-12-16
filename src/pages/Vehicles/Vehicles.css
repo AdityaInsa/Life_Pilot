@@ -1,0 +1,294 @@
+.page-container {
+  max-width: 1140px;
+  margin: 0 auto;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 26px;
+}
+
+.vehicles-filter-bar {
+  background-color: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 18px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  box-shadow: 0 10px 24px rgba(24, 42, 54, 0.05);
+}
+
+.search-group {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.search-icon {
+  position: absolute;
+  left: 14px;
+  width: 16px;
+  height: 16px;
+  color: var(--color-text-muted);
+  pointer-events: none;
+}
+
+.vehicles-search-input {
+  width: 100%;
+  height: 42px;
+  font-family: inherit;
+  font-size: 13px;
+  padding: 0 16px 0 40px;
+  border-radius: var(--radius-input);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-page);
+  color: var(--color-text-primary);
+  outline: none;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.vehicles-search-input:focus {
+  border-color: var(--color-text-primary);
+  box-shadow: 0 0 0 2px rgba(29, 56, 70, 0.08);
+  background-color: #dce7ec;
+}
+
+.vehicles-search-input::placeholder {
+  color: var(--color-text-muted);
+}
+
+.filters-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+  width: 100%;
+}
+
+.filter-item {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 160px;
+  min-width: 145px;
+}
+
+.filter-item label {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--color-text-secondary);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  padding-left: 2px;
+  user-select: none;
+}
+
+.filter-item select {
+  width: 100%;
+  height: 38px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
+  padding: 0 30px 0 12px;
+  border-radius: var(--radius-input);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-page);
+  color: var(--color-text-primary);
+  outline: none;
+  cursor: pointer;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235a7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+}
+
+.filter-item select:hover {
+  border-color: var(--color-text-secondary);
+  background-color: #dce7ec;
+}
+
+.filter-item select:focus {
+  border-color: var(--color-text-primary);
+  box-shadow: 0 0 0 2px rgba(29, 56, 70, 0.08);
+  background-color: #dce7ec;
+}
+
+.btn-reset-filters {
+  font-family: inherit;
+  font-size: 12px;
+  font-weight: 600;
+  height: 38px;
+  padding: 0 16px;
+  border-radius: var(--radius-btn);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-btn-bg);
+  color: var(--color-text-primary);
+  cursor: pointer;
+  white-space: nowrap;
+  align-self: flex-end;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s ease;
+  flex-shrink: 0;
+}
+
+.btn-reset-filters:hover {
+  background-color: var(--color-soft-gray);
+  border-color: var(--color-text-primary);
+}
+
+.vehicle-modal-card {
+  max-width: 580px;
+  width: 100%;
+}
+
+.vehicle-form-container {
+  background-color: var(--color-bg-card);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  padding: 20px 22px;
+  box-shadow: 0 1px 2px rgba(36, 36, 36, 0.02);
+  max-width: 620px;
+  width: 100%;
+}
+
+.form-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.form-header .form-title {
+  margin: 0;
+}
+
+.form-title {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--color-text-primary);
+  margin: 0 0 14px 0;
+}
+
+.vehicle-form-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.vehicle-field-full {
+  grid-column: 1 / -1;
+}
+
+.form-group {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.form-group label {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--color-text-secondary);
+}
+
+.form-group input,
+.form-group select {
+  font-family: inherit;
+  font-size: 12.5px;
+  height: 38px;
+  padding: 0 12px;
+  border-radius: var(--radius-input);
+  border: 1px solid var(--color-border);
+  background-color: var(--color-bg-page);
+  color: var(--color-text-primary);
+  outline: none;
+  width: 100%;
+  box-sizing: border-box;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
+}
+
+.form-group select {
+  cursor: pointer;
+  appearance: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%235a7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 12px center;
+  padding-right: 32px;
+}
+
+.form-group input:focus,
+.form-group select:focus {
+  border-color: var(--color-text-primary);
+  box-shadow: 0 0 0 2px rgba(29, 56, 70, 0.08);
+  background-color: #dce7ec;
+}
+
+.vehicle-form-actions {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  margin-top: 4px;
+}
+
+.vehicle-form-actions button {
+  flex: 1;
+  height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+@media (max-width: 768px) {
+  .filter-item {
+    flex: 1 1 calc(33.333% - 10px);
+  }
+}
+
+@media (max-width: 640px) {
+  .vehicle-form-container {
+    max-width: 100%;
+  }
+
+  .vehicle-form-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .filter-item {
+    flex: 1 1 calc(50% - 10px);
+  }
+
+  .btn-reset-filters {
+    width: 100%;
+  }
+}
+
+@media (max-width: 480px) {
+  .vehicles-filter-bar {
+    padding: 14px;
+    gap: 12px;
+  }
+
+  .vehicle-form-container {
+    padding: 16px 14px;
+  }
+
+  .vehicle-form-actions {
+    flex-direction: column;
+  }
+
+  .vehicle-form-actions button {
+    width: 100%;
+  }
+
+  .filter-item {
+    flex: 1 1 100%;
+    min-width: 100%;
+  }
+}

@@ -1,0 +1,300 @@
+/* AuthDrawer.css — Slide-out Login and Registration Panel */
+
+/* Background Backdrop Overlay */
+.auth-drawer-overlay {
+  position: fixed;
+  inset: 0;
+  background-color: rgba(24, 24, 24, 0.38);
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  z-index: 1000;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transition: opacity 0.25s ease, visibility 0.25s ease;
+}
+
+.auth-drawer-overlay.active {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+}
+
+/* Slide-out Panel Container */
+.auth-drawer-panel {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 100%;
+  max-width: 400px;
+  background-color: var(--color-bg-card, #FFFFFF);
+  box-shadow: -8px 0 36px rgba(24, 24, 24, 0.12);
+  z-index: 1001;
+  display: flex;
+  flex-direction: column;
+  transform: translateX(100%);
+  transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+  box-sizing: border-box;
+}
+
+.auth-drawer-panel.open {
+  transform: translateX(0);
+}
+
+/* Panel Header */
+.auth-drawer-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 20px 24px;
+  border-bottom: 1px solid var(--color-border, #E5E2D9);
+  background-color: var(--color-bg-card, #FFFFFF);
+}
+
+.auth-drawer-brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.auth-drawer-logo {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 30px;
+  background-color: var(--color-soft-gray, #F0EFEA);
+  border-radius: var(--radius-icon, 8px);
+}
+
+.auth-drawer-brand-name {
+  font-size: 16px;
+  font-weight: 700;
+  color: var(--color-text-primary, #242424);
+  letter-spacing: -0.02em;
+}
+
+.auth-drawer-close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  background: transparent;
+  border: 1px solid transparent;
+  border-radius: var(--radius-btn, 8px);
+  color: var(--color-text-secondary, #777777);
+  font-size: 14px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+}
+
+.auth-drawer-close:hover {
+  background-color: var(--color-soft-gray, #F0EFEA);
+  color: var(--color-text-primary, #242424);
+  border-color: var(--color-border, #E5E2D9);
+}
+
+/* Panel Body */
+.auth-drawer-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 28px 24px;
+}
+
+.auth-drawer-form-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.auth-drawer-title-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-drawer-title {
+  font-size: 22px;
+  font-weight: 700;
+  color: var(--color-text-primary, #242424);
+  letter-spacing: -0.02em;
+  margin: 0;
+}
+
+.auth-drawer-subtitle {
+  font-size: 13.5px;
+  color: var(--color-text-secondary, #777777);
+  margin: 0;
+  line-height: 1.45;
+}
+
+/* Alerts */
+.auth-drawer-alert {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: var(--radius-btn, 8px);
+  font-size: 12.5px;
+  line-height: 1.4;
+  animation: drawerFadeIn 0.2s ease;
+}
+
+.auth-drawer-alert.error {
+  background-color: #FDF3F2;
+  border: 1px solid #F5C2BE;
+  color: #B42318;
+}
+
+.auth-drawer-alert.success {
+  background-color: #F0FDF4;
+  border: 1px solid #BBF7D0;
+  color: #15803D;
+}
+
+/* Form Fields */
+.auth-drawer-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-drawer-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.auth-drawer-field label {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--color-text-primary, #242424);
+  letter-spacing: -0.01em;
+}
+
+.auth-drawer-field input {
+  width: 100%;
+  padding: 10px 13px;
+  font-size: 13.5px;
+  font-family: inherit;
+  color: var(--color-text-primary, #242424);
+  background-color: var(--color-bg-page, #F5F4EF);
+  border: 1px solid var(--color-border, #E5E2D9);
+  border-radius: var(--radius-btn, 8px);
+  transition: border-color 0.15s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+  box-sizing: border-box;
+}
+
+.auth-drawer-field input:focus {
+  outline: none;
+  background-color: #FFFFFF;
+  border-color: var(--color-text-primary, #242424);
+  box-shadow: 0 0 0 3px rgba(36, 36, 36, 0.06);
+}
+
+.auth-drawer-field input:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.auth-drawer-field input::placeholder {
+  color: var(--color-text-muted, #999999);
+}
+
+/* Submit Button */
+.auth-drawer-submit {
+  width: 100%;
+  padding: 11px 16px;
+  margin-top: 6px;
+  font-size: 13.5px;
+  font-weight: 600;
+  font-family: inherit;
+  color: #FFFFFF;
+  background-color: var(--color-text-primary, #242424);
+  border: 1px solid var(--color-text-primary, #242424);
+  border-radius: var(--radius-btn, 8px);
+  cursor: pointer;
+  transition: background-color 0.15s ease, transform 0.1s ease;
+}
+
+.auth-drawer-submit:hover:not(:disabled) {
+  background-color: #383838;
+}
+
+.auth-drawer-submit:active:not(:disabled) {
+  transform: scale(0.99);
+}
+
+.auth-drawer-submit:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Footer / Switch Mode */
+.auth-drawer-footer {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding-top: 14px;
+  border-top: 1px solid var(--color-border, #E5E2D9);
+  font-size: 12.5px;
+  color: var(--color-text-secondary, #777777);
+}
+
+.auth-drawer-switch-btn {
+  background: none;
+  border: none;
+  padding: 0;
+  font-size: 12.5px;
+  font-weight: 600;
+  font-family: inherit;
+  color: var(--color-text-primary, #242424);
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  transition: color 0.15s ease;
+}
+
+.auth-drawer-switch-btn:hover {
+  color: var(--color-accent, #9A7500);
+}
+
+/* Subtle Fade In Animation */
+@keyframes drawerFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-4px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* Responsive adjustment for small mobile screens */
+@media (max-width: 480px) {
+  .auth-drawer-panel {
+    max-width: 100%;
+  }
+
+  .auth-drawer-header {
+    padding: 16px 20px;
+  }
+
+  .auth-drawer-body {
+    padding: 20px;
+  }
+}
+
+/* Reduced Motion Preference */
+@media (prefers-reduced-motion: reduce) {
+  .auth-drawer-overlay,
+  .auth-drawer-panel,
+  .auth-drawer-alert {
+    transition: none !important;
+    animation: none !important;
+  }
+}
