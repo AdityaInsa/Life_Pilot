@@ -1,10 +1,22 @@
-import { useState } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useParams, useNavigate, useLocation } from 'react-router-dom';
+import { useDispatch } from 'react-redux';
+import { addTask } from '../../redux/tasksSlice.js';
 import StatCard from '../../components/common/StatCard/StatCard.jsx';
 import StatusBadge from '../../components/common/StatusBadge/StatusBadge.jsx';
 import SearchBox from '../../components/common/SearchBox/SearchBox.jsx';
 import SmartAppointmentModal from '../../components/appointments/SmartAppointmentModal.jsx';
 import AttachmentViewerModal from '../../components/appointments/AttachmentViewerModal.jsx';
-import { getInitialAppointments } from '../../utils/sampleData.js';
+import {
+  getCurrentUser,
+  getUserRecords,
+  createUserRecord,
+  updateUserRecord,
+  deleteUserRecord,
+  removeStoredAttachment,
+  getActiveSessionId,
+  isSameActiveSession
+} from '../../services/api.js';
 import {
   APPOINTMENT_CATEGORIES,
   CATEGORY_ICONS,
@@ -12,61 +24,115 @@ import {
 } from '../../utils/appointmentExtractor.js';
 import './Appointments.css';
 
-function Appointments() {
-  const getTodayString = () => {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  };
+const APPTS_PER_PAGE = 6;
 
-  const [appointments, setAppointments] = useState(() => {
-    const savedData = localStorage.getItem('lifeadmin_appointments');
-    if (savedData) {
-      try {
-        const parsed = JSON.parse(savedData);
-        if (Array.isArray(parsed)) {
-          return parsed;
-        }
-      } catch (e) {
-        console.error("Failed to parse appointments from localStorage", e);
-      }
-    }
-    return getInitialAppointments();
-  });
+function getTodayString() {
+  const today = new Date();
+  const year = today.getFullYear();
+  const month = String(today.getMonth() + 1).padStart(2, '0');
+  const day = String(today.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+function Appointments() {
+  const { appointmentId } = useParams();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const dispatch = useDispatch();
+  const currentUser = getCurrentUser();
+  const currentUserId = currentUser?.id || null;
+
+  const [appointments, setAppointments] = useState([]);
+  const [reminders, setReminders] = useState([]);
+  const [availableVehicles, setAvailableVehicles] = useState([]);
+  const [availableWarranties, setAvailableWarranties] = useState([]);
+  const [isLoading, setIsLoading] = useState(Boolean(currentUserId));
+  const [loadedUserId, setLoadedUserId] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const [pendingApptIds, setPendingApptIds] = useState([]);
+
+  const [scheduleTypeFilter, setScheduleTypeFilter] = useState('All');
+  const [scheduleStatusFilter, setScheduleStatusFilter] = useState('All');
 
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedCategory, setSelectedCategory] = useState('All');
   const [activeSectionTab, setActiveSectionTab] = useState('all');
   const [sortBy, setSortBy] = useState('dateAsc');
+  const [currentPage, setCurrentPage] = useState(1);
 
-  const [showModal, setShowModal] = useState(false);
-  const [editingApptId, setEditingApptId] = useState(null);
+  const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [editOverrides, setEditOverrides] = useState({});
 
   const [showDocModal, setShowDocModal] = useState(false);
   const [viewingAttachment, setViewingAttachment] = useState(null);
   const [actionNotice, setActionNotice] = useState('');
 
-  const [availableVehicles] = useState(() => {
-    try {
-      const v = JSON.parse(localStorage.getItem('lifeadmin_vehicles') || '[]');
-      return Array.isArray(v) ? v : [];
-    } catch {
-      return [];
-    }
-  });
+  const loadAppointmentsData = useCallback(async (userId) => {
+    const [apptsData, vehData, warData, remindersData] = await Promise.all([
+      getUserRecords('appointments', userId),
+      getUserRecords('vehicles', userId),
+      getUserRecords('warranties', userId),
+      getUserRecords('reminders', userId)
+    ]);
+    return { apptsData, vehData, warData, remindersData };
+  }, []);
 
-  const [availableWarranties] = useState(() => {
-    try {
-      const w = JSON.parse(localStorage.getItem('lifeadmin_warranties') || '[]');
-      return Array.isArray(w) ? w : [];
-    } catch {
-      return [];
-    }
-  });
+  useEffect(() => {
+    if (!currentUserId) return;
 
-  const [formData, setFormData] = useState({
+    let ignore = false;
+    const sessionId = getActiveSessionId();
+    loadAppointmentsData(currentUserId)
+      .then(({ apptsData, vehData, warData, remindersData }) => {
+        if (ignore || !isSameActiveSession(currentUserId, sessionId)) return;
+        setAppointments(apptsData);
+        setReminders(remindersData || []);
+        setAvailableVehicles(vehData);
+        setAvailableWarranties(warData);
+        setLoadedUserId(currentUserId);
+        setLoadError('');
+      })
+      .catch((err) => {
+        if (ignore || !isSameActiveSession(currentUserId, sessionId)) return;
+        setLoadError(err.message || 'Unable to load appointments from JSON Server.');
+      })
+      .finally(() => {
+        if (!ignore && isSameActiveSession(currentUserId, sessionId)) setIsLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [currentUserId, loadAppointmentsData]);
+
+  const handleRetryAppointments = async () => {
+    if (!currentUserId || isLoading) return;
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setIsLoading(true);
+    setLoadError('');
+
+    try {
+      const { apptsData, vehData, warData, remindersData } = await loadAppointmentsData(sessionUserId);
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setAppointments(apptsData);
+      setReminders(remindersData || []);
+      setAvailableVehicles(vehData);
+      setAvailableWarranties(warData);
+      setLoadedUserId(sessionUserId);
+      setLoadError('');
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setLoadError(err.message || 'Unable to load appointments from JSON Server.');
+    } finally {
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        setIsLoading(false);
+      }
+    }
+  };
+
+  const [addFormData, setAddFormData] = useState({
     title: '',
     category: 'Medical',
     date: '',
@@ -87,6 +153,68 @@ function Appointments() {
 
   const [formErrors, setFormErrors] = useState({});
   const [deleteConfirmId, setDeleteConfirmId] = useState(null);
+
+  const isWaitingForAppointments =
+    Boolean(currentUserId) &&
+    (isLoading || (loadedUserId !== currentUserId && !loadError));
+
+  const routeEditingAppt = appointmentId
+    ? appointments.find(
+        (a) =>
+          String(a.id) === String(appointmentId) &&
+          Boolean(currentUserId) &&
+          a.userId === currentUserId
+      ) || null
+    : null;
+
+  const showModal = isAddModalOpen || Boolean(routeEditingAppt);
+  const routeApptError = location.state?.routeApptError || '';
+
+  const formData = routeEditingAppt
+    ? {
+        title: routeEditingAppt.title || '',
+        category: normalizeCategoryName(routeEditingAppt.category),
+        date: routeEditingAppt.date || '',
+        time: routeEditingAppt.time || '10:00',
+        provider: routeEditingAppt.provider || '',
+        location: routeEditingAppt.location || '',
+        meetingLink: routeEditingAppt.meetingLink || '',
+        referenceNumber: routeEditingAppt.referenceNumber || '',
+        notes: routeEditingAppt.notes || '',
+        status: routeEditingAppt.status || 'Upcoming',
+        attachment: routeEditingAppt.attachment || null,
+        linkedVehicleId: routeEditingAppt.linkedVehicleId ? String(routeEditingAppt.linkedVehicleId) : '',
+        linkedWarrantyId: routeEditingAppt.linkedWarrantyId ? String(routeEditingAppt.linkedWarrantyId) : '',
+        createPrepTask: false,
+        createReminder: false,
+        reminderPriority: 'Medium',
+        ...editOverrides
+      }
+    : addFormData;
+
+  useEffect(() => {
+    if (!appointmentId || isWaitingForAppointments || routeEditingAppt) {
+      return;
+    }
+
+    navigate('/appointments', {
+      replace: true,
+      state: loadError
+        ? undefined
+        : {
+            routeApptError: 'The requested appointment could not be found or is inaccessible.'
+          }
+    });
+  }, [appointmentId, isWaitingForAppointments, routeEditingAppt, loadError, navigate]);
+
+  const handleCloseModal = () => {
+    setIsAddModalOpen(false);
+    setEditOverrides({});
+    setFormErrors({});
+    if (appointmentId) {
+      navigate('/appointments');
+    }
+  };
 
   const formatDisplayDate = (dateString) => {
     if (!dateString) return 'N/A';
@@ -113,72 +241,48 @@ function Appointments() {
     return timeString;
   };
 
-  const saveAppointmentsToStorage = (updatedAppts) => {
-    setAppointments(updatedAppts);
-    localStorage.setItem('lifeadmin_appointments', JSON.stringify(updatedAppts));
-  };
-
-  const handleOpenAddModal = () => {
-    setEditingApptId(null);
-    setFormData({
-      title: '',
-      category: 'Medical',
-      date: getTodayString(),
-      time: '10:00',
-      provider: '',
-      location: '',
-      meetingLink: '',
-      referenceNumber: '',
-      notes: '',
-      status: 'Upcoming',
-      attachment: null,
-      linkedVehicleId: '',
-      linkedWarrantyId: '',
-      createPrepTask: false,
-      createReminder: true,
-      reminderPriority: 'Medium'
-    });
-    setFormErrors({});
-    setShowModal(true);
-  };
-
-  const handleOpenEditModal = (appt) => {
-    setEditingApptId(appt.id);
-    setFormData({
-      title: appt.title || '',
-      category: normalizeCategoryName(appt.category),
-      date: appt.date || '',
-      time: appt.time || '10:00',
-      provider: appt.provider || '',
-      location: appt.location || '',
-      meetingLink: appt.meetingLink || '',
-      referenceNumber: appt.referenceNumber || '',
-      notes: appt.notes || '',
-      status: appt.status || 'Upcoming',
-      attachment: appt.attachment || null,
-      linkedVehicleId: appt.linkedVehicleId ? String(appt.linkedVehicleId) : '',
-      linkedWarrantyId: appt.linkedWarrantyId ? String(appt.linkedWarrantyId) : '',
-      createPrepTask: false,
-      createReminder: false,
-      reminderPriority: 'Medium'
-    });
-    setFormErrors({});
-    setShowModal(true);
-  };
-
-  const handleCreateDocumentAppointment = (newAppt) => {
-    const updatedAppts = [newAppt, ...appointments];
-    saveAppointmentsToStorage(updatedAppts);
-    setActionNotice(`Appointment "${newAppt.title}" created successfully from document! (${newAppt.category})`);
+  const handleCreateDocumentAppointment = async (newAppt, linkedWarnings = [], savedLinkedReminder = null) => {
+    if (!currentUserId) {
+      throw new Error('Authentication required. Please log in again.');
+    }
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    const savedAppt = await createUserRecord('appointments', newAppt, sessionUserId);
+    if (!isSameActiveSession(sessionUserId, sessionId)) return;
+    setAppointments((prev) => [savedAppt, ...prev]);
+    if (savedLinkedReminder && savedLinkedReminder.id) {
+      setReminders((prev) =>
+        prev.some((r) => String(r.id) === String(savedLinkedReminder.id))
+          ? prev
+          : [...prev, savedLinkedReminder]
+      );
+    }
+    if (linkedWarnings.length > 0) {
+      setActionNotice(
+        `Appointment "${savedAppt.title}" saved, but failed to save linked: ${linkedWarnings.join(', ')}.`
+      );
+    } else {
+      setActionNotice(
+        `Appointment "${savedAppt.title}" created successfully from document! (${savedAppt.category})`
+      );
+    }
     setTimeout(() => setActionNotice(''), 6000);
   };
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
-    setFormData(prev => ({
-      ...prev,
-      [name]: type === 'checkbox' ? checked : value
-    }));
+    const nextValue = type === 'checkbox' ? checked : value;
+    if (routeEditingAppt) {
+      setEditOverrides((prev) => ({
+        ...prev,
+        [name]: nextValue
+      }));
+    } else {
+      setAddFormData((prev) => ({
+        ...prev,
+        [name]: nextValue
+      }));
+    }
     if (formErrors[name]) {
       setFormErrors(prev => ({
         ...prev,
@@ -201,146 +305,207 @@ function Appointments() {
     return errors;
   };
 
-  const handleSaveAppointment = (e) => {
+  const handleOpenAddModal = () => {
+    setEditOverrides({});
+    if (appointmentId) {
+      navigate('/appointments');
+    }
+    setAddFormData({
+      title: '',
+      category: 'Medical',
+      date: getTodayString(),
+      time: '10:00',
+      provider: '',
+      location: '',
+      meetingLink: '',
+      referenceNumber: '',
+      notes: '',
+      status: 'Upcoming',
+      attachment: null,
+      linkedVehicleId: '',
+      linkedWarrantyId: '',
+      createPrepTask: false,
+      createReminder: true,
+      reminderPriority: 'Medium'
+    });
+    setFormErrors({});
+    setIsAddModalOpen(true);
+  };
+
+  const handleOpenEditModal = (appt) => {
+    if (!appt || !appt.id) return;
+    setIsAddModalOpen(false);
+    setEditOverrides({});
+    setFormErrors({});
+    navigate(`/appointments/${appt.id}/edit`);
+  };
+
+  const handleSaveAppointment = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       return;
     }
 
-    const apptId = editingApptId || Date.now();
-
-    if (!editingApptId && formData.createPrepTask) {
-      let taskTitle;
-      let taskCategory = 'General';
-
-      if (formData.category === 'Vehicle Service') {
-        const veh = availableVehicles.find(v => String(v.id) === String(formData.linkedVehicleId));
-        taskTitle = `Carry RC, Insurance, and PUC for ${veh ? veh.name : 'Vehicle'} service`;
-        taskCategory = 'Vehicles';
-      } else if (formData.category === 'Work / Interview') {
-        taskTitle = `Review résumé & portfolio for ${formData.title}`;
-        taskCategory = 'College';
-      } else if (formData.category === 'Education / College') {
-        taskTitle = `Prepare presentation slides & report for ${formData.title}`;
-        taskCategory = 'College';
-      } else if (formData.category === 'Home Services / Maintenance') {
-        taskTitle = `Clear service workspace and locate purchase invoice/warranty card`;
-        taskCategory = 'General';
-      } else {
-        taskTitle = `Prepare required items for ${formData.title}`;
-      }
-
-      if (taskTitle) {
-        try {
-          const storedTasks = JSON.parse(localStorage.getItem('tasks') || '[]');
-          const newTask = {
-            id: Date.now() + 10,
-            title: taskTitle,
-            category: taskCategory,
-            priority: 'High',
-            dueDate: formData.date,
-            completed: false,
-            isSample: false,
-            vehicleId: formData.linkedVehicleId || null
-          };
-          localStorage.setItem('tasks', JSON.stringify([...storedTasks, newTask]));
-        } catch (taskErr) {
-          console.warn('Could not save preparation task:', taskErr);
-        }
-      }
+    if (!currentUserId) {
+      setFormErrors({ submit: 'Authentication required. Please log in again.' });
+      return;
     }
 
-    if (!editingApptId && formData.createReminder && formData.date) {
-      try {
-        const storedReminders = JSON.parse(localStorage.getItem('lifeadmin_reminders') || '[]');
-        const newReminder = {
-          id: `rem-${Date.now()}`,
-          title: `${formData.title.trim()} (${formData.category})`,
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    const apptId = routeEditingAppt?.id || Date.now();
+    setIsSubmitting(true);
+    setFormErrors({});
+
+    try {
+      if (routeEditingAppt) {
+        const { id: targetApptId, ...apptUpdates } = {
+          id: routeEditingAppt.id,
+          title: formData.title.trim(),
+          category: formData.category,
           date: formData.date,
-          category: 'Appointments',
-          priority: formData.reminderPriority || 'Medium',
-          completed: false,
-          isSample: false,
-          linkedModule: 'Appointments',
-          linkedId: apptId
+          time: formData.time,
+          provider: formData.provider.trim(),
+          location: formData.location.trim() || (formData.meetingLink ? 'Online Video Call' : ''),
+          meetingLink: formData.meetingLink.trim(),
+          referenceNumber: formData.referenceNumber.trim(),
+          notes: formData.notes.trim(),
+          status: formData.status,
+          linkedVehicleId: formData.linkedVehicleId || null,
+          linkedWarrantyId: formData.linkedWarrantyId || null,
+          attachment: formData.attachment !== undefined ? formData.attachment : routeEditingAppt?.attachment || null
         };
-        localStorage.setItem('lifeadmin_reminders', JSON.stringify([newReminder, ...storedReminders]));
-      } catch (remErr) {
-        console.warn('Could not save linked reminder:', remErr);
-      }
-    }
+        const savedAppt = await updateUserRecord(
+          'appointments',
+          targetApptId,
+          apptUpdates,
+          sessionUserId,
+          routeEditingAppt
+        );
+        if (!isSameActiveSession(sessionUserId, sessionId)) return;
+        setAppointments((prev) =>
+          prev.map((a) => (String(a.id) === String(targetApptId) ? savedAppt : a))
+        );
+        setActionNotice(`Appointment "${savedAppt.title}" updated successfully.`);
+      } else {
+        const newApptPayload = {
+          id: apptId,
+          title: formData.title.trim(),
+          category: formData.category,
+          date: formData.date,
+          time: formData.time,
+          provider: formData.provider.trim(),
+          location: formData.location.trim() || (formData.meetingLink ? 'Online Video Call' : 'Scheduled Venue'),
+          meetingLink: formData.meetingLink.trim(),
+          referenceNumber: formData.referenceNumber.trim(),
+          notes: formData.notes.trim(),
+          status: formData.status,
+          attachment: formData.attachment || null,
+          linkedVehicleId: formData.linkedVehicleId || null,
+          linkedWarrantyId: formData.linkedWarrantyId || null
+        };
+        const savedAppt = await createUserRecord('appointments', newApptPayload, sessionUserId);
+        if (!isSameActiveSession(sessionUserId, sessionId)) return;
+        setAppointments((prev) => [savedAppt, ...prev]);
 
-    if (editingApptId) {
-      const updatedAppts = appointments.map((a) => {
-        if (a.id === editingApptId) {
-          return {
-            ...a,
-            title: formData.title.trim(),
-            category: formData.category,
-            date: formData.date,
-            time: formData.time,
-            provider: formData.provider.trim(),
-            location: formData.location.trim() || (formData.meetingLink ? 'Online Video Call' : ''),
-            meetingLink: formData.meetingLink.trim(),
-            referenceNumber: formData.referenceNumber.trim(),
-            notes: formData.notes.trim(),
-            status: formData.status,
-            linkedVehicleId: formData.linkedVehicleId || null,
-            linkedWarrantyId: formData.linkedWarrantyId || null,
-            attachment: formData.attachment !== undefined ? formData.attachment : a.attachment
-          };
+        const linkedWarnings = [];
+
+        if (formData.createPrepTask) {
+          let taskTitle;
+          let taskCategory = 'General';
+
+          if (formData.category === 'Vehicle Service') {
+            const veh = availableVehicles.find((v) => String(v.id) === String(formData.linkedVehicleId));
+            taskTitle = `Carry RC, Insurance, and PUC for ${veh ? veh.name : 'Vehicle'} service`;
+            taskCategory = 'Vehicles';
+          } else if (formData.category === 'Work / Interview') {
+            taskTitle = `Review résumé & portfolio for ${formData.title}`;
+            taskCategory = 'College';
+          } else if (formData.category === 'Education / College') {
+            taskTitle = `Prepare presentation slides & report for ${formData.title}`;
+            taskCategory = 'College';
+          } else if (formData.category === 'Home Services / Maintenance') {
+            taskTitle = `Clear service workspace and locate purchase invoice/warranty card`;
+            taskCategory = 'General';
+          } else {
+            taskTitle = `Prepare required items for ${formData.title}`;
+          }
+
+          if (taskTitle) {
+            try {
+              const nowIso = new Date().toISOString();
+              const newTask = {
+                id: Date.now() + 10,
+                title: taskTitle,
+                category: taskCategory,
+                priority: 'High',
+                dueDate: formData.date,
+                completed: false,
+                createdAt: nowIso,
+                completedAt: null,
+                isSample: false,
+                vehicleId: formData.linkedVehicleId || null
+              };
+              const savedTask = await createUserRecord('tasks', newTask, sessionUserId);
+              if (isSameActiveSession(sessionUserId, sessionId)) {
+                dispatch(addTask(savedTask));
+              }
+            } catch {
+              linkedWarnings.push('preparation task');
+            }
+          }
         }
-        return a;
-      });
-      saveAppointmentsToStorage(updatedAppts);
-      setActionNotice(`Appointment "${formData.title}" updated successfully.`);
-    } else {
-      const newAppt = {
-        id: apptId,
-        title: formData.title.trim(),
-        category: formData.category,
-        date: formData.date,
-        time: formData.time,
-        provider: formData.provider.trim(),
-        location: formData.location.trim() || (formData.meetingLink ? 'Online Video Call' : 'Scheduled Venue'),
-        meetingLink: formData.meetingLink.trim(),
-        referenceNumber: formData.referenceNumber.trim(),
-        notes: formData.notes.trim(),
-        status: formData.status,
-        attachment: formData.attachment || null,
-        linkedVehicleId: formData.linkedVehicleId || null,
-        linkedWarrantyId: formData.linkedWarrantyId || null
-      };
-      const updatedAppts = [newAppt, ...appointments];
-      saveAppointmentsToStorage(updatedAppts);
-      setActionNotice(`Appointment "${newAppt.title}" added successfully.`);
-    }
 
-    setTimeout(() => setActionNotice(''), 5000);
-    setShowModal(false);
-  };
+        if (formData.createReminder && formData.date) {
+          try {
+            const newReminder = {
+              id: `rem-${Date.now()}`,
+              title: `${formData.title.trim()} (${formData.category})`,
+              date: formData.date,
+              category: 'Appointments',
+              priority: formData.reminderPriority || 'Medium',
+              completed: false,
+              isSample: false,
+              linkedModule: 'Appointments',
+              linkedId: savedAppt.id
+            };
+            const savedReminder = await createUserRecord('reminders', newReminder, sessionUserId);
+            if (isSameActiveSession(sessionUserId, sessionId) && savedReminder && savedReminder.id) {
+              setReminders((prev) =>
+                prev.some((r) => String(r.id) === String(savedReminder.id))
+                  ? prev
+                  : [...prev, savedReminder]
+              );
+            }
+          } catch {
+            linkedWarnings.push('linked reminder');
+          }
+        }
 
-  const handleDeleteAppointment = (id) => {
-    const updatedAppts = appointments.filter((a) => a.id !== id);
-    saveAppointmentsToStorage(updatedAppts);
-    setDeleteConfirmId(null);
-    setActionNotice('Appointment removed.');
-    setTimeout(() => setActionNotice(''), 4000);
-  };
+        if (!isSameActiveSession(sessionUserId, sessionId)) return;
 
-  const handleToggleStatus = (id) => {
-    const updatedAppts = appointments.map((a) => {
-      if (a.id === id) {
-        return {
-          ...a,
-          status: a.status === 'Completed' ? 'Upcoming' : 'Completed'
-        };
+        if (linkedWarnings.length > 0) {
+          setActionNotice(
+            `Appointment "${savedAppt.title}" added, but failed to save linked: ${linkedWarnings.join(', ')}.`
+          );
+        } else {
+          setActionNotice(`Appointment "${savedAppt.title}" added successfully.`);
+        }
       }
-      return a;
-    });
-    saveAppointmentsToStorage(updatedAppts);
+
+      setTimeout(() => setActionNotice(''), 5000);
+      handleCloseModal();
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setFormErrors({ submit: err.message || 'Unable to save appointment to JSON Server.' });
+    } finally {
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        setIsSubmitting(false);
+      }
+    }
   };
 
   const todayStr = getTodayString();
@@ -349,49 +514,128 @@ function Appointments() {
   const upcomingAppointments = (appointments || []).filter((a) => a && a.date > todayStr && a.status !== 'Completed');
   const completedAppointments = (appointments || []).filter((a) => a && a.status === 'Completed');
 
-  const filteredAppointments = (appointments || [])
-    .filter((appt) => {
-      if (!appt) return false;
-      const normalizedCat = normalizeCategoryName(appt.category);
+  const filteredAppointments = useMemo(() => {
+    const todayDate = getTodayString();
+    return appointments
+      .filter((appt) => {
+        if (!appt) return false;
+        const normalizedCat = normalizeCategoryName(appt.category);
 
-      const matchesSearch =
-        appt.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        appt.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        (appt.provider && appt.provider.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (appt.location && appt.location.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (appt.referenceNumber && appt.referenceNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
-        (appt.notes && appt.notes.toLowerCase().includes(searchTerm.toLowerCase()));
+        const matchesSearch =
+          appt.title.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          appt.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
+          (appt.provider && appt.provider.toLowerCase().includes(searchTerm.toLowerCase())) ||
+          (appt.location && appt.location.toLowerCase().includes(searchTerm.toLowerCase())) ||
+          (appt.referenceNumber && appt.referenceNumber.toLowerCase().includes(searchTerm.toLowerCase())) ||
+          (appt.notes && appt.notes.toLowerCase().includes(searchTerm.toLowerCase()));
 
-      const matchesCategory =
-        selectedCategory === 'All' ||
-        appt.category === selectedCategory ||
-        normalizedCat === selectedCategory;
+        const matchesCategory =
+          selectedCategory === 'All' ||
+          appt.category === selectedCategory ||
+          normalizedCat === selectedCategory;
 
-      let matchesTab = true;
-      if (activeSectionTab === 'today') {
-        matchesTab = appt.date === todayStr && appt.status !== 'Completed';
-      } else if (activeSectionTab === 'upcoming') {
-        matchesTab = appt.date > todayStr && appt.status !== 'Completed';
-      } else if (activeSectionTab === 'completed') {
-        matchesTab = appt.status === 'Completed';
+        let matchesTab = true;
+        if (activeSectionTab === 'today') {
+          matchesTab = appt.date === todayDate && appt.status !== 'Completed';
+        } else if (activeSectionTab === 'upcoming') {
+          matchesTab = appt.date > todayDate && appt.status !== 'Completed';
+        } else if (activeSectionTab === 'completed') {
+          matchesTab = appt.status === 'Completed';
+        }
+
+        return matchesSearch && matchesCategory && matchesTab;
+      })
+      .sort((a, b) => {
+        if (sortBy === 'dateAsc') {
+          const dateTimeA = `${a.date} ${a.time}`;
+          const dateTimeB = `${b.date} ${b.time}`;
+          return dateTimeA.localeCompare(dateTimeB);
+        } else if (sortBy === 'dateDesc') {
+          const dateTimeA = `${a.date} ${a.time}`;
+          const dateTimeB = `${b.date} ${b.time}`;
+          return dateTimeB.localeCompare(dateTimeA);
+        } else if (sortBy === 'titleAsc') {
+          return a.title.localeCompare(b.title);
+        }
+        return 0;
+      });
+  }, [appointments, searchTerm, selectedCategory, activeSectionTab, sortBy]);
+
+  const handleDeleteAppointment = async (id) => {
+    if (!currentUserId || pendingApptIds.includes(id)) return;
+    const target = appointments.find((a) => String(a.id) === String(id));
+    if (!target) {
+      setDeleteConfirmId(null);
+      return;
+    }
+
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setPendingApptIds((prev) => [...prev, id]);
+    try {
+      await deleteUserRecord('appointments', id, sessionUserId, target);
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      if (target.attachment) {
+        removeStoredAttachment(target.attachment);
       }
-
-      return matchesSearch && matchesCategory && matchesTab;
-    })
-    .sort((a, b) => {
-      if (sortBy === 'dateAsc') {
-        const dateTimeA = `${a.date} ${a.time}`;
-        const dateTimeB = `${b.date} ${b.time}`;
-        return dateTimeA.localeCompare(dateTimeB);
-      } else if (sortBy === 'dateDesc') {
-        const dateTimeA = `${a.date} ${a.time}`;
-        const dateTimeB = `${b.date} ${b.time}`;
-        return dateTimeB.localeCompare(dateTimeA);
-      } else if (sortBy === 'titleAsc') {
-        return a.title.localeCompare(b.title);
+      if (String(routeEditingAppt?.id) === String(id)) {
+        handleCloseModal();
       }
-      return 0;
-    });
+      setAppointments((prev) => prev.filter((a) => String(a.id) !== String(id)));
+      const nextTotalPages = Math.max(
+        1,
+        Math.ceil((filteredAppointments.length - 1) / APPTS_PER_PAGE)
+      );
+      setCurrentPage((prev) => Math.min(prev, nextTotalPages));
+      setDeleteConfirmId(null);
+      setActionNotice('Appointment removed.');
+      setTimeout(() => setActionNotice(''), 4000);
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setDeleteConfirmId(null);
+      setActionNotice(err.message || 'Unable to delete appointment from JSON Server.');
+    } finally {
+      setPendingApptIds((prev) => prev.filter((itemId) => itemId !== id));
+    }
+  };
+
+  const handleToggleStatus = async (id) => {
+    if (!currentUserId || pendingApptIds.includes(id)) return;
+    const target = appointments.find((a) => String(a.id) === String(id));
+    if (!target) return;
+
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    const nextStatus = target.status === 'Completed' ? 'Upcoming' : 'Completed';
+    setPendingApptIds((prev) => [...prev, id]);
+
+    try {
+      const updatedAppt = await updateUserRecord(
+        'appointments',
+        id,
+        { status: nextStatus },
+        sessionUserId,
+        target
+      );
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setAppointments((prev) =>
+        prev.map((a) => (String(a.id) === String(id) ? updatedAppt : a))
+      );
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setActionNotice(err.message || 'Unable to update appointment status.');
+    } finally {
+      setPendingApptIds((prev) => prev.filter((itemId) => itemId !== id));
+    }
+  };
+
+  const totalApptPages = Math.ceil(filteredAppointments.length / APPTS_PER_PAGE);
+  const safeApptPage = totalApptPages > 0 ? Math.min(currentPage, totalApptPages) : 1;
+  const apptStartIndex = (safeApptPage - 1) * APPTS_PER_PAGE;
+  const paginatedAppointments = filteredAppointments.slice(
+    apptStartIndex,
+    apptStartIndex + APPTS_PER_PAGE
+  );
 
   return (
     <div className="page-container">
@@ -422,6 +666,39 @@ function Appointments() {
         </div>
       </header>
 
+      {(loadError || routeApptError) && (
+        <div
+          role="alert"
+          style={{
+            color: 'var(--color-error)',
+            backgroundColor: 'var(--color-error-bg)',
+            padding: '10px 14px',
+            borderRadius: 'var(--radius-btn)',
+            fontSize: '13px',
+            fontWeight: 600,
+            marginBottom: '12px',
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span>⚠️ {routeApptError || loadError}</span>
+          {loadError && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleRetryAppointments}
+              disabled={isLoading}
+              style={{ flexShrink: 0, padding: '6px 12px', fontSize: '12px' }}
+            >
+              {isLoading ? 'Retrying...' : 'Retry'}
+            </button>
+          )}
+        </div>
+      )}
+
       {actionNotice && (
         <div className="slip-success-banner" role="status">
           <span>{actionNotice}</span>
@@ -444,18 +721,206 @@ function Appointments() {
         <StatCard label="Completed" number={completedAppointments.length} />
       </section>
 
+      {(() => {
+        const now = new Date();
+        const next7Days = [];
+        for (let offset = 0; offset < 7; offset += 1) {
+          const d = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+          const dateKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+          const dayLabel = offset === 0
+            ? 'Today'
+            : d.toLocaleDateString('en-IN', { weekday: 'short' });
+          const dateLabel = d.toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+          next7Days.push({ dateKey, dayLabel, dateLabel, isToday: offset === 0, allItems: [], filteredItems: [] });
+        }
+
+        const dayMap = {};
+        next7Days.forEach((day) => {
+          dayMap[day.dateKey] = day;
+        });
+
+        appointments.forEach((appt) => {
+          if (!appt.date || !dayMap[appt.date]) return;
+          const isCompleted = appt.status === 'Completed';
+          dayMap[appt.date].allItems.push({
+            key: `appt-${appt.id}`,
+            kind: 'Appointment',
+            title: appt.title || 'Appointment',
+            time: appt.time || '',
+            subtitle: appt.location || appt.provider || appt.category || 'Appointment',
+            isCompleted,
+            statusLabel: appt.status || 'Scheduled',
+            onOpen: () => handleOpenEditModal(appt)
+          });
+        });
+
+        reminders.forEach((rem) => {
+          if (!rem || !rem.date || typeof rem.date !== 'string' || !dayMap[rem.date]) return;
+          const isCompleted = Boolean(rem.completed);
+          dayMap[rem.date].allItems.push({
+            key: `rem-${rem.id}`,
+            kind: 'Reminder',
+            title: rem.title || 'Reminder',
+            time: rem.time || '',
+            subtitle: rem.category ? `${rem.category} (${rem.priority || 'Medium'})` : (rem.priority || 'Reminder'),
+            isCompleted,
+            statusLabel: isCompleted ? 'Completed' : 'Pending',
+            onOpen: null
+          });
+        });
+
+        let upcomingAppts7D = 0;
+        let pendingReminders7D = 0;
+        let todaysScheduledCount = 0;
+        let busiestDay = null;
+
+        next7Days.forEach((day) => {
+          day.allItems.sort((a, b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+          day.allItems.forEach((item) => {
+            if (item.kind === 'Appointment' && !item.isCompleted) upcomingAppts7D += 1;
+            if (item.kind === 'Reminder' && !item.isCompleted) pendingReminders7D += 1;
+          });
+          if (day.isToday) {
+            todaysScheduledCount = day.allItems.length;
+          }
+          if (!busiestDay || day.allItems.length > busiestDay.allItems.length) {
+            busiestDay = day;
+          }
+
+          day.filteredItems = day.allItems.filter((item) => {
+            const matchesType =
+              scheduleTypeFilter === 'All' ||
+              (scheduleTypeFilter === 'Appointments' && item.kind === 'Appointment') ||
+              (scheduleTypeFilter === 'Reminders' && item.kind === 'Reminder');
+            const matchesStatus =
+              scheduleStatusFilter === 'All' ||
+              (scheduleStatusFilter === 'Active' && !item.isCompleted) ||
+              (scheduleStatusFilter === 'Completed' && item.isCompleted);
+            return matchesType && matchesStatus;
+          });
+        });
+
+        const busiestDayText =
+          busiestDay && busiestDay.allItems.length > 0
+            ? `${busiestDay.dayLabel}, ${busiestDay.dateLabel} (${busiestDay.allItems.length})`
+            : 'None';
+
+        return (
+          <section className="weekly-planner-section">
+            <div className="weekly-planner-header">
+              <div>
+                <h2 className="weekly-planner-title">Weekly Schedule Planner</h2>
+                <p className="weekly-planner-subtitle">
+                  7-day overview of your upcoming appointments and reminders starting today.
+                </p>
+              </div>
+              <div className="weekly-planner-filters">
+                <select
+                  aria-label="Filter schedule by item type"
+                  className="filter-select"
+                  value={scheduleTypeFilter}
+                  onChange={(e) => setScheduleTypeFilter(e.target.value)}
+                >
+                  <option value="All">All Items</option>
+                  <option value="Appointments">Appointments</option>
+                  <option value="Reminders">Reminders</option>
+                </select>
+                <select
+                  aria-label="Filter schedule by status"
+                  className="filter-select"
+                  value={scheduleStatusFilter}
+                  onChange={(e) => setScheduleStatusFilter(e.target.value)}
+                >
+                  <option value="All">All Statuses</option>
+                  <option value="Active">Active / Pending</option>
+                  <option value="Completed">Completed</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="weekly-summary-grid">
+              <div className="weekly-summary-card">
+                <span className="weekly-summary-label">Upcoming Appointments (7D)</span>
+                <strong className="weekly-summary-value">{upcomingAppts7D}</strong>
+              </div>
+              <div className="weekly-summary-card">
+                <span className="weekly-summary-label">Pending Reminders (7D)</span>
+                <strong className="weekly-summary-value">{pendingReminders7D}</strong>
+              </div>
+              <div className="weekly-summary-card">
+                <span className="weekly-summary-label">Today&apos;s Scheduled Items</span>
+                <strong className="weekly-summary-value">{todaysScheduledCount}</strong>
+              </div>
+              <div className="weekly-summary-card">
+                <span className="weekly-summary-label">Busiest Day</span>
+                <strong className="weekly-summary-value weekly-summary-value-sm">{busiestDayText}</strong>
+              </div>
+            </div>
+
+            <div className="weekly-days-grid">
+              {next7Days.map((day) => (
+                <div
+                  key={day.dateKey}
+                  className={`weekly-day-card ${day.isToday ? 'weekly-day-card-today' : ''}`}
+                >
+                  <div className="weekly-day-header">
+                    <span className="weekly-day-name">{day.dayLabel}</span>
+                    <span className="weekly-day-date">{day.dateLabel}</span>
+                  </div>
+                  {day.filteredItems.length === 0 ? (
+                    <p className="weekly-day-empty">No scheduled items</p>
+                  ) : (
+                    <div className="weekly-day-items">
+                      {day.filteredItems.map((item) => (
+                        <div
+                          key={item.key}
+                          className={`weekly-item ${item.kind === 'Appointment' ? 'weekly-item-appt' : 'weekly-item-rem'} ${item.isCompleted ? 'weekly-item-done' : ''}`}
+                        >
+                          <div className="weekly-item-top">
+                            <span className="weekly-item-kind">{item.kind}</span>
+                            {item.time && <span className="weekly-item-time">{item.time}</span>}
+                          </div>
+                          {item.onOpen ? (
+                            <button
+                              type="button"
+                              className="weekly-item-title-btn"
+                              onClick={item.onOpen}
+                            >
+                              {item.title}
+                            </button>
+                          ) : (
+                            <span className="weekly-item-title">{item.title}</span>
+                          )}
+                          <span className="weekly-item-sub">{item.subtitle}</span>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })()}
+
       {/* Search & Filter Controls */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap' }}>
           <SearchBox
             value={searchTerm}
-            onChange={(e) => setSearchTerm(e.target.value)}
+            onChange={(e) => {
+              setSearchTerm(e.target.value);
+              setCurrentPage(1);
+            }}
             placeholder="Search appointments by title, category, provider, location..."
           />
           <div style={{ display: 'flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
             <select
               value={selectedCategory}
-              onChange={(e) => setSelectedCategory(e.target.value)}
+              onChange={(e) => {
+                setSelectedCategory(e.target.value);
+                setCurrentPage(1);
+              }}
               className="search-box-input"
               style={{ width: 'auto', padding: '8px 12px', cursor: 'pointer', height: '37px' }}
               aria-label="Filter by category"
@@ -470,7 +935,10 @@ function Appointments() {
 
             <select
               value={sortBy}
-              onChange={(e) => setSortBy(e.target.value)}
+              onChange={(e) => {
+                setSortBy(e.target.value);
+                setCurrentPage(1);
+              }}
               className="search-box-input"
               style={{ width: 'auto', padding: '8px 12px', cursor: 'pointer', height: '37px' }}
               aria-label="Sort appointments"
@@ -487,28 +955,40 @@ function Appointments() {
           <button
             type="button"
             className={`filter-tab ${activeSectionTab === 'all' ? 'active' : ''}`}
-            onClick={() => setActiveSectionTab('all')}
+            onClick={() => {
+              setActiveSectionTab('all');
+              setCurrentPage(1);
+            }}
           >
             All ({totalAppointmentsCount})
           </button>
           <button
             type="button"
             className={`filter-tab ${activeSectionTab === 'today' ? 'active' : ''}`}
-            onClick={() => setActiveSectionTab('today')}
+            onClick={() => {
+              setActiveSectionTab('today');
+              setCurrentPage(1);
+            }}
           >
             Today ({todayAppointments.length})
           </button>
           <button
             type="button"
             className={`filter-tab ${activeSectionTab === 'upcoming' ? 'active' : ''}`}
-            onClick={() => setActiveSectionTab('upcoming')}
+            onClick={() => {
+              setActiveSectionTab('upcoming');
+              setCurrentPage(1);
+            }}
           >
             Upcoming ({upcomingAppointments.length})
           </button>
           <button
             type="button"
             className={`filter-tab ${activeSectionTab === 'completed' ? 'active' : ''}`}
-            onClick={() => setActiveSectionTab('completed')}
+            onClick={() => {
+              setActiveSectionTab('completed');
+              setCurrentPage(1);
+            }}
           >
             Completed ({completedAppointments.length})
           </button>
@@ -516,7 +996,23 @@ function Appointments() {
       </div>
 
       {/* Appointment Cards Grid */}
-      {filteredAppointments.length === 0 ? (
+      {(isLoading || isWaitingForAppointments) && appointments.length === 0 ? (
+        <div className="empty-tasks-card">
+          <p>Loading appointments from JSON Server...</p>
+        </div>
+      ) : loadError && appointments.length === 0 ? (
+        <div className="empty-tasks-card">
+          <p style={{ marginBottom: '10px' }}>Unable to load appointments from JSON Server.</p>
+          <button
+            type="button"
+            className="btn-primary"
+            onClick={handleRetryAppointments}
+            disabled={isLoading}
+          >
+            {isLoading ? 'Retrying...' : 'Retry'}
+          </button>
+        </div>
+      ) : filteredAppointments.length === 0 ? (
         <div className="empty-tasks-card">
           <p style={{ marginBottom: '10px' }}>No appointments match your search or filter.</p>
           <div style={{ display: 'flex', gap: '8px', justifyContent: 'center' }}>
@@ -524,7 +1020,7 @@ function Appointments() {
               type="button"
               className="btn-secondary"
               style={{ padding: '6px 12px', fontSize: '11.5px' }}
-              onClick={() => { setSearchTerm(''); setSelectedCategory('All'); setActiveSectionTab('all'); }}
+              onClick={() => { setSearchTerm(''); setSelectedCategory('All'); setActiveSectionTab('all'); setCurrentPage(1); }}
             >
               Clear Filters
             </button>
@@ -539,8 +1035,9 @@ function Appointments() {
           </div>
         </div>
       ) : (
-        <div className="items-grid">
-          {filteredAppointments.map((appt) => {
+        <>
+          <div className="items-grid">
+            {paginatedAppointments.map((appt) => {
             const isCompleted = appt.status === 'Completed';
             const catIcon = CATEGORY_ICONS[appt.category] || CATEGORY_ICONS[normalizeCategoryName(appt.category)] || '📅';
             const isMeetingUrl = appt.meetingLink || (appt.location && (appt.location.startsWith('http://') || appt.location.startsWith('https://')));
@@ -690,20 +1187,47 @@ function Appointments() {
               </article>
             );
           })}
-        </div>
+          </div>
+
+          {filteredAppointments.length > APPTS_PER_PAGE && (
+            <nav className="appts-pagination" aria-label="Appointments pagination">
+              <span className="appts-pagination-info">
+                Page {safeApptPage} of {totalApptPages} ({filteredAppointments.length} appointments)
+              </span>
+              <div className="appts-pagination-controls">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setCurrentPage(safeApptPage - 1)}
+                  disabled={safeApptPage <= 1}
+                >
+                  ← Previous
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setCurrentPage(safeApptPage + 1)}
+                  disabled={safeApptPage >= totalApptPages}
+                >
+                  Next →
+                </button>
+              </div>
+            </nav>
+          )}
+        </>
       )}
 
       {/* Manual Add / Edit Modal (Option A) */}
       {showModal && (
-        <div className="modal-overlay" onClick={() => setShowModal(false)}>
+        <div className="modal-overlay" onClick={handleCloseModal}>
           <div className="modal-card" style={{ maxWidth: "620px" }} onClick={(e) => e.stopPropagation()}>
             <div className="modal-header">
               <h2 className="modal-title">
-                {editingApptId ? 'Edit Appointment' : 'Add New Appointment'}
+                {routeEditingAppt ? 'Edit Appointment' : 'Add New Appointment'}
               </h2>
               <button
                 type="button"
-                onClick={() => setShowModal(false)}
+                onClick={handleCloseModal}
                 className="modal-close-btn"
                 aria-label="Close modal"
               >
@@ -713,6 +1237,22 @@ function Appointments() {
 
             <form onSubmit={handleSaveAppointment}>
               <div className="modal-body" style={{ maxHeight: "78vh", overflowY: "auto" }}>
+                {formErrors.submit && (
+                  <div
+                    role="alert"
+                    style={{
+                      color: 'var(--color-error)',
+                      backgroundColor: 'var(--color-error-bg)',
+                      padding: '8px 12px',
+                      borderRadius: 'var(--radius-btn)',
+                      fontSize: '12px',
+                      marginBottom: '12px',
+                      fontWeight: 600
+                    }}
+                  >
+                    ⚠️ {formErrors.submit}
+                  </div>
+                )}
                 {/* Title */}
                 <div className="form-group" style={{ marginBottom: "12px" }}>
                   <label>Appointment Title *</label>
@@ -747,7 +1287,7 @@ function Appointments() {
                 </div>
 
                 {/* Provider & Reference # in 2 columns */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" }}>
+                <div className="appt-form-grid-2">
                   <div className="form-group">
                     <label>
                       {formData.category === 'Medical' ? 'Doctor / Clinic Name' :
@@ -778,7 +1318,7 @@ function Appointments() {
                 </div>
 
                 {/* Date & Time */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" }}>
+                <div className="appt-form-grid-2">
                   <div className="form-group">
                     <label>Date *</label>
                     <input
@@ -811,7 +1351,7 @@ function Appointments() {
                 </div>
 
                 {/* Location or Meeting Link */}
-                <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "12px", marginBottom: "12px" }}>
+                <div className="appt-form-grid-2">
                   <div className="form-group">
                     <label>Location / Venue</label>
                     <input
@@ -865,7 +1405,7 @@ function Appointments() {
                       <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)', background: 'var(--color-bg-card)', padding: '6px 8px', borderRadius: 'var(--radius-badge)' }}>
                         ⚠️ <strong>Tip:</strong> Remember to carry Vehicle Registration (RC), Insurance Policy, and PUC.
                       </div>
-                      {!editingApptId && (
+                      {!routeEditingAppt && (
                         <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
                           <input
                             type="checkbox"
@@ -884,7 +1424,7 @@ function Appointments() {
                       <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)' }}>
                         💡 <strong>Preparation:</strong> Review résumé, job description, and portfolio prior to interview.
                       </div>
-                      {!editingApptId && (
+                      {!routeEditingAppt && (
                         <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
                           <input
                             type="checkbox"
@@ -903,7 +1443,7 @@ function Appointments() {
                       <div style={{ fontSize: '11.5px', color: 'var(--color-text-secondary)' }}>
                         🎓 <strong>Reminder:</strong> Carry College ID Card, admit pass, and presentation files.
                       </div>
-                      {!editingApptId && (
+                      {!routeEditingAppt && (
                         <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
                           <input
                             type="checkbox"
@@ -937,7 +1477,7 @@ function Appointments() {
                           </select>
                         </div>
                       )}
-                      {!editingApptId && (
+                      {!routeEditingAppt && (
                         <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
                           <input
                             type="checkbox"
@@ -958,7 +1498,7 @@ function Appointments() {
                   )}
 
                   {/* Reminder creation checkbox in manual mode */}
-                  {!editingApptId && (
+                  {!routeEditingAppt && (
                     <div style={{ marginTop: '8px', paddingTop: '8px', borderTop: '1px solid var(--color-border)', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                       <label style={{ display: 'flex', alignItems: 'center', gap: '8px', fontSize: '12px', cursor: 'pointer' }}>
                         <input
@@ -1022,7 +1562,11 @@ function Appointments() {
                           type="button"
                           className="btn-danger"
                           style={{ fontSize: '11px', padding: '3px 8px' }}
-                          onClick={() => setFormData({ ...formData, attachment: null })}
+                          onClick={() =>
+                            routeEditingAppt
+                              ? setEditOverrides((prev) => ({ ...prev, attachment: null }))
+                              : setAddFormData((prev) => ({ ...prev, attachment: null }))
+                          }
                         >
                           Remove
                         </button>
@@ -1059,16 +1603,18 @@ function Appointments() {
               <div className="modal-footer">
                 <button
                   type="button"
-                  onClick={() => setShowModal(false)}
+                  onClick={handleCloseModal}
                   className="btn-secondary"
+                  disabled={isSubmitting}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   className="btn-primary"
+                  disabled={isSubmitting}
                 >
-                  {editingApptId ? 'Save Changes' : 'Add Appointment'}
+                  {isSubmitting ? 'Saving...' : routeEditingAppt ? 'Save Changes' : 'Add Appointment'}
                 </button>
               </div>
             </form>
@@ -1113,6 +1659,8 @@ function Appointments() {
         isOpen={showDocModal}
         onClose={() => setShowDocModal(false)}
         onCreateAppointment={handleCreateDocumentAppointment}
+        availableVehicles={availableVehicles}
+        availableWarranties={availableWarranties}
       />
 
       {/* Document Attachment Viewer Modal */}
