@@ -1,0 +1,549 @@
+{
+    "users":  [
+                  {
+                      "id":  "usr-aarav-verma",
+                      "name":  "Aarav Verma",
+                      "email":  "aarav.verma@example.in",
+                      "city":  "Ludhiana, Punjab",
+                      "profession":  "Software Engineer",
+                      "phone":  "+91 98765 43210"
+                  }
+              ],
+    "tasks":  [
+                  {
+                      "id":  1,
+                      "title":  "Finalize quarterly sprint release deliverables",
+                      "category":  "Work",
+                      "priority":  "High",
+                      "dueDate":  "2026-12-11",
+                      "completed":  false,
+                      "isSample":  true,
+                      "notes":  "Review client pull requests and draft technical release notes for deployment.",
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  2,
+                      "title":  "Prepare client architectural presentation slides",
+                      "category":  "Work",
+                      "priority":  "Medium",
+                      "dueDate":  "2026-12-15",
+                      "completed":  false,
+                      "isSample":  true,
+                      "notes":  "Draft slide deck summarizing cloud migration milestones for Monday sync.",
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  3,
+                      "title":  "Book railway tickets for family trip to Amritsar",
+                      "category":  "Personal",
+                      "priority":  "Medium",
+                      "dueDate":  "2026-12-17",
+                      "completed":  false,
+                      "isSample":  true,
+                      "notes":  "Reserve Vande Bharat Express executive seats on IRCTC for weekend visit.",
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  4,
+                      "title":  "Submit mutual fund SIP tax exemption proofs",
+                      "category":  "Personal",
+                      "priority":  "Low",
+                      "dueDate":  "2026-12-21",
+                      "completed":  false,
+                      "isSample":  true,
+                      "notes":  "Upload ELSS investment statements to company HR payroll portal for 80C.",
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  5,
+                      "title":  "Compare motor insurance renewal quotes on PolicyBazaar",
+                      "category":  "Vehicles",
+                      "priority":  "High",
+                      "dueDate":  "2026-12-14",
+                      "completed":  false,
+                      "vehicleId":  1,
+                      "isSample":  true,
+                      "notes":  "Evaluate ICICI Lombard and HDFC ERGO comprehensive plans before current policy expires in 10 days.",
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  6,
+                      "title":  "Schedule winter wardrobe dry cleaning",
+                      "category":  "Personal",
+                      "priority":  "Low",
+                      "dueDate":  "2026-12-26",
+                      "completed":  false,
+                      "isSample":  true,
+                      "notes":  "Drop woollen suits and winter coats at Model Town dry cleaners.",
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  7,
+                      "title":  "Verify quarterly credit score and report on CIBIL",
+                      "category":  "Personal",
+                      "priority":  "High",
+                      "dueDate":  "2026-12-08",
+                      "completed":  false,
+                      "isSample":  true,
+                      "notes":  "Check updated credit score and dispute any duplicate loan inquiries.",
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  8,
+                      "title":  "Submit monthly expense reimbursement receipts",
+                      "category":  "Work",
+                      "priority":  "Medium",
+                      "dueDate":  "2026-12-06",
+                      "completed":  false,
+                      "completedAt":  null,
+                      "isSample":  true,
+                      "notes":  "Submitted home broadband and official client travel expense receipts.",
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  9,
+                      "title":  "Scan and backup physical lease agreement to digital vault",
+                      "category":  "Personal",
+                      "priority":  "Low",
+                      "dueDate":  "2026-12-04",
+                      "completed":  false,
+                      "completedAt":  null,
+                      "documentId":  6,
+                      "isSample":  true,
+                      "notes":  "Digitized signed apartment lease agreement and verified copy in Document Vault.",
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  10,
+                      "title":  "Inspect car tyre pressure and windshield washer fluid",
+                      "category":  "Vehicles",
+                      "priority":  "Low",
+                      "dueDate":  "2026-12-02",
+                      "completed":  false,
+                      "completedAt":  null,
+                      "vehicleId":  1,
+                      "isSample":  true,
+                      "notes":  "Checked cold tyre pressure (33 PSI) at Shell petrol pump.",
+                      "userId":  "usr-aarav-verma"
+                  }
+              ],
+    "taskCategories":  [
+                           {
+                               "id":  "cat-1",
+                               "name":  "Work",
+                               "userId":  "usr-aarav-verma"
+                           },
+                           {
+                               "id":  "cat-2",
+                               "name":  "Personal",
+                               "userId":  "usr-aarav-verma"
+                           },
+                           {
+                               "id":  "cat-3",
+                               "name":  "Vehicles",
+                               "userId":  "usr-aarav-verma"
+                           },
+                           {
+                               "id":  "cat-4",
+                               "name":  "Bills",
+                               "userId":  "usr-aarav-verma"
+                           },
+                           {
+                               "id":  "cat-5",
+                               "name":  "Appointments",
+                               "userId":  "usr-aarav-verma"
+                           },
+                           {
+                               "id":  "cat-6",
+                               "name":  "College",
+                               "userId":  "usr-aarav-verma"
+                           }
+                       ],
+    "vehicles":  [
+                     {
+                         "id":  1,
+                         "name":  "Hyundai i20 Asta",
+                         "vehicleNumber":  "PB-10-DF-4821",
+                         "type":  "Car",
+                         "purchaseDate":  "2023-04-15",
+                         "serviceDate":  "2026-12-24",
+                         "insuranceExpiry":  "2026-12-20",
+                         "pucExpiry":  "2027-01-01",
+                         "insuranceDocId":  4,
+                         "rcDocId":  3,
+                         "isSample":  true,
+                         "userId":  "usr-aarav-verma"
+                     }
+                 ],
+    "documents":  [
+                      {
+                          "id":  1,
+                          "name":  "Driving Licence",
+                          "type":  "Identity",
+                          "documentNumber":  "PB-10-2020-0045892",
+                          "holderName":  "Aarav Verma",
+                          "issueDate":  "2020-03-12",
+                          "expiryDate":  "2027-08-07",
+                          "notes":  "Punjab Transport Department smart card driving licence for LMV \u0026 MCWG",
+                          "isSample":  true,
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  2,
+                          "name":  "Passport",
+                          "type":  "Travel",
+                          "documentNumber":  "T8492015",
+                          "holderName":  "Aarav Verma",
+                          "issueDate":  "2021-08-10",
+                          "expiryDate":  "2029-12-14",
+                          "notes":  "36-page regular Indian passport issued by RPO Chandigarh",
+                          "isSample":  true,
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  3,
+                          "name":  "Hyundai i20 Registration Certificate (RC)",
+                          "type":  "Vehicle",
+                          "documentNumber":  "RC-PB10-DF-4821",
+                          "holderName":  "Aarav Verma",
+                          "vehicleDetails":  "Hyundai i20 Asta (PB-10-DF-4821)",
+                          "issueDate":  "2023-04-15",
+                          "expiryDate":  "2035-02-26",
+                          "vehicleId":  1,
+                          "notes":  "Official Ludhiana RTO smart card vehicle registration certificate",
+                          "isSample":  true,
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  4,
+                          "name":  "ICICI Lombard Motor Comprehensive Insurance",
+                          "type":  "Vehicle",
+                          "documentNumber":  "ICICI-LOMB-MOT-98314",
+                          "holderName":  "Aarav Verma",
+                          "vehicleDetails":  "Hyundai i20 Asta (PB-10-DF-4821)",
+                          "issueDate":  "2025-12-20",
+                          "expiryDate":  "2026-12-20",
+                          "vehicleId":  1,
+                          "notes":  "Zero-depreciation motor insurance policy with roadside assistance and engine protect",
+                          "isSample":  true,
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  5,
+                          "name":  "HDFC ERGO Optima Secure Health Insurance",
+                          "type":  "Medical",
+                          "documentNumber":  "HDFC-ERGO-HLT-55102",
+                          "holderName":  "Aarav Verma",
+                          "issueDate":  "2026-02-23",
+                          "expiryDate":  "2027-02-23",
+                          "notes":  "â‚¹10 Lakh cashless hospitalization health cover with 2x restore benefit",
+                          "isSample":  true,
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  6,
+                          "name":  "Residential Apartment Lease Agreement",
+                          "type":  "Financial",
+                          "documentNumber":  "AGR-LDH-2025-042",
+                          "holderName":  "Aarav Verma",
+                          "issueDate":  "2026-02-08",
+                          "expiryDate":  "2027-02-08",
+                          "notes":  "11-month registered lease agreement for 2BHK flat, Model Town, Ludhiana",
+                          "isSample":  true,
+                          "userId":  "usr-aarav-verma"
+                      }
+                  ],
+    "warranties":  [
+                       {
+                           "id":  1,
+                           "productName":  "Apple MacBook Pro 14\" M3",
+                           "category":  "Electronics",
+                           "purchaseDate":  "2026-02-13",
+                           "warrantyExpiry":  "2027-02-13",
+                           "seller":  "Imagine Apple Reseller, MBD Mall, Ludhiana",
+                           "serialNumber":  "C02G41ABMD6M",
+                           "notes":  "1-year Apple limited warranty coverage for primary work laptop",
+                           "isSample":  true,
+                           "userId":  "usr-aarav-verma"
+                       },
+                       {
+                           "id":  2,
+                           "productName":  "Samsung 43\" Crystal 4K UHD TV",
+                           "category":  "Electronics",
+                           "purchaseDate":  "2026-06-13",
+                           "warrantyExpiry":  "2027-06-13",
+                           "seller":  "Reliance Digital, Wave Mall, Ludhiana",
+                           "serialNumber":  "SAM-UHD-43-9821",
+                           "notes":  "Comprehensive 1-year panel and parts manufacturer warranty",
+                           "isSample":  true,
+                           "userId":  "usr-aarav-verma"
+                       },
+                       {
+                           "id":  3,
+                           "productName":  "Daikin 1.5 Ton 5-Star Inverter AC",
+                           "category":  "Appliances",
+                           "purchaseDate":  "2025-11-05",
+                           "warrantyExpiry":  "2027-11-05",
+                           "seller":  "Croma Electronics, Ferozepur Road, Ludhiana",
+                           "serialNumber":  "DKN-FTKF50-8472",
+                           "notes":  "5-year comprehensive warranty on inverter compressor",
+                           "isSample":  true,
+                           "userId":  "usr-aarav-verma"
+                       },
+                       {
+                           "id":  4,
+                           "productName":  "Sony WH-1000XM5 Wireless Headphones",
+                           "category":  "Electronics",
+                           "purchaseDate":  "2026-04-04",
+                           "warrantyExpiry":  "2027-04-04",
+                           "seller":  "Sony Center, Model Town, Ludhiana",
+                           "serialNumber":  "SNY-XM5-10492",
+                           "notes":  "1-year domestic warranty against driver defects and electronics failure",
+                           "isSample":  true,
+                           "userId":  "usr-aarav-verma"
+                       }
+                   ],
+    "bills":  [
+                  {
+                      "id":  1,
+                      "name":  "PSPCL Electricity Bill",
+                      "category":  "Utilities",
+                      "amount":  2850,
+                      "dueDate":  "2026-12-12",
+                      "status":  "Pending",
+                      "recurring":  true,
+                      "notes":  "Punjab State Power Corporation domestic bi-monthly tariff - Account #4001928371",
+                      "isSample":  true,
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  2,
+                      "name":  "Airtel Xstream Fiber Broadband",
+                      "category":  "Internet",
+                      "amount":  1179,
+                      "dueDate":  "2026-12-16",
+                      "status":  "Pending",
+                      "recurring":  true,
+                      "notes":  "200 Mbps unlimited fiber connection - Ludhiana South circle",
+                      "isSample":  true,
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  3,
+                      "name":  "Model Town Apartment Rent",
+                      "category":  "Housing",
+                      "amount":  14500,
+                      "dueDate":  "2026-12-09",
+                      "status":  "Overdue",
+                      "recurring":  true,
+                      "notes":  "Monthly residential rent for 2BHK flat, Model Town, Ludhiana",
+                      "isSample":  true,
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  4,
+                      "name":  "Jio Postpaid Plus Plan",
+                      "category":  "Utilities",
+                      "amount":  471,
+                      "dueDate":  "2026-12-05",
+                      "status":  "Paid",
+                      "recurring":  true,
+                      "notes":  "75GB data rollover postpaid family plan - paid via UPI",
+                      "isSample":  true,
+                      "userId":  "usr-aarav-verma"
+                  },
+                  {
+                      "id":  5,
+                      "name":  "HDFC Regalia Credit Card Bill",
+                      "category":  "Credit Card",
+                      "amount":  8420,
+                      "dueDate":  "2026-12-22",
+                      "status":  "Pending",
+                      "recurring":  true,
+                      "notes":  "Monthly statement payment due via NetBanking / UPI auto-debit",
+                      "isSample":  true,
+                      "userId":  "usr-aarav-verma"
+                  }
+              ],
+    "subscriptions":  [
+                          {
+                              "id":  1,
+                              "name":  "Spotify Premium",
+                              "category":  "Music",
+                              "price":  119,
+                              "billingCycle":  "Monthly",
+                              "nextRenewal":  "2026-12-14",
+                              "status":  "Active",
+                              "notes":  "Individual ad-free music streaming plan",
+                              "isSample":  true,
+                              "userId":  "usr-aarav-verma"
+                          },
+                          {
+                              "id":  2,
+                              "name":  "Netflix Standard HD",
+                              "category":  "Entertainment",
+                              "price":  499,
+                              "billingCycle":  "Monthly",
+                              "nextRenewal":  "2026-12-28",
+                              "status":  "Active",
+                              "notes":  "2-screen 1080p video streaming plan",
+                              "isSample":  true,
+                              "userId":  "usr-aarav-verma"
+                          },
+                          {
+                              "id":  3,
+                              "name":  "GitHub Copilot Pro",
+                              "category":  "Software",
+                              "price":  850,
+                              "billingCycle":  "Monthly",
+                              "nextRenewal":  "2027-01-04",
+                              "status":  "Active",
+                              "notes":  "Individual developer AI coding subscription",
+                              "isSample":  true,
+                              "userId":  "usr-aarav-verma"
+                          },
+                          {
+                              "id":  4,
+                              "name":  "Gold\u0027s Gym Membership Ludhiana",
+                              "category":  "Fitness",
+                              "price":  2500,
+                              "billingCycle":  "Monthly",
+                              "nextRenewal":  "2026-12-18",
+                              "status":  "Active",
+                              "notes":  "Monthly gym \u0026 fitness center access - Mall Road branch, Ludhiana",
+                              "isSample":  true,
+                              "userId":  "usr-aarav-verma"
+                          }
+                      ],
+    "appointments":  [
+                         {
+                             "id":  1,
+                             "title":  "Routine Dental Scaling \u0026 Polish",
+                             "category":  "Dentist",
+                             "date":  "2026-12-13",
+                             "time":  "10:30",
+                             "location":  "Dr. Sethi\u0027s Dental Clinic, Model Town, Ludhiana",
+                             "notes":  "Bi-annual routine teeth cleaning and oral health checkup",
+                             "status":  "Upcoming",
+                             "isSample":  true,
+                             "userId":  "usr-aarav-verma"
+                         },
+                         {
+                             "id":  2,
+                             "title":  "Hyundai Periodic Vehicle Service",
+                             "category":  "Service Center",
+                             "date":  "2026-12-24",
+                             "time":  "09:00",
+                             "location":  "Joshi Hyundai Workshop, GT Road, Ludhiana",
+                             "notes":  "15,000 km periodic service, synthetic engine oil replacement and brake inspection",
+                             "status":  "Upcoming",
+                             "vehicleId":  1,
+                             "isSample":  true,
+                             "userId":  "usr-aarav-verma"
+                         },
+                         {
+                             "id":  3,
+                             "title":  "Annual Preventive Health Checkup",
+                             "category":  "Doctor",
+                             "date":  "2027-01-07",
+                             "time":  "08:30",
+                             "location":  "Fortis Hospital, Chandigarh Road, Ludhiana",
+                             "notes":  "Fasting lipid profile, CBC, vitamin levels and physician consultation",
+                             "status":  "Upcoming",
+                             "isSample":  true,
+                             "userId":  "usr-aarav-verma"
+                         },
+                         {
+                             "id":  4,
+                             "title":  "Bank KYC Update \u0026 NetBanking Token",
+                             "category":  "Bank",
+                             "date":  "2026-12-07",
+                             "time":  "11:30",
+                             "location":  "HDFC Bank, Ferozepur Road Branch, Ludhiana",
+                             "notes":  "Updated biometric KYC and linked corporate email address",
+                             "status":  "Completed",
+                             "isSample":  true,
+                             "userId":  "usr-aarav-verma"
+                         }
+                     ],
+    "reminders":  [
+                      {
+                          "id":  "rem-1",
+                          "title":  "Review apartment rent transfer receipt",
+                          "date":  "2026-12-10",
+                          "category":  "Bills",
+                          "priority":  "High",
+                          "completed":  false,
+                          "isSample":  true,
+                          "linkedModule":  "Bills",
+                          "linkedId":  3,
+                          "notes":  "Apartment rent was due yesterday; verify bank transfer clearance.",
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  "rem-2",
+                          "title":  "Confirm morning dental appointment slot",
+                          "date":  "2026-12-12",
+                          "category":  "Appointments",
+                          "priority":  "Medium",
+                          "completed":  false,
+                          "isSample":  true,
+                          "linkedModule":  "Appointments",
+                          "linkedId":  1,
+                          "notes":  "Reply to Dr. Sethi\u0027s dental clinic SMS confirmation.",
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  "rem-3",
+                          "title":  "Check car insurance zero-dep quote comparisons",
+                          "date":  "2026-12-14",
+                          "category":  "Vehicles",
+                          "priority":  "High",
+                          "completed":  false,
+                          "isSample":  true,
+                          "linkedModule":  "Vehicles",
+                          "linkedId":  1,
+                          "notes":  "Insurance expires in 10 days; finalize policy before the weekend.",
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  "rem-4",
+                          "title":  "Airtel fiber broadband auto-pay reminder",
+                          "date":  "2026-12-15",
+                          "category":  "Bills",
+                          "priority":  "Low",
+                          "completed":  false,
+                          "isSample":  true,
+                          "linkedModule":  "Bills",
+                          "linkedId":  2,
+                          "notes":  "Ensure UPI auto-debit account has sufficient funds for â‚¹1,179 bill.",
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  "rem-5",
+                          "title":  "Review Spotify student plan vs individual renewal",
+                          "date":  "2026-12-13",
+                          "category":  "Subscriptions",
+                          "priority":  "Low",
+                          "completed":  false,
+                          "isSample":  true,
+                          "linkedModule":  "Subscriptions",
+                          "linkedId":  1,
+                          "notes":  "Monthly auto-renewal scheduled on debit card.",
+                          "userId":  "usr-aarav-verma"
+                      },
+                      {
+                          "id":  "rem-6",
+                          "title":  "Fasting instructions for Fortis health checkup",
+                          "date":  "2027-01-06",
+                          "category":  "Appointments",
+                          "priority":  "Medium",
+                          "completed":  false,
+                          "isSample":  true,
+                          "linkedModule":  "Appointments",
+                          "linkedId":  3,
+                          "notes":  "10-hour overnight fasting required before morning blood sample collection.",
+                          "userId":  "usr-aarav-verma"
+                      }
+                  ]
+}
