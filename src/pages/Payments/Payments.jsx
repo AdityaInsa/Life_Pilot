@@ -1,14 +1,28 @@
-import { useState, useMemo, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useMemo, useEffect, useCallback } from 'react';
+import { useNavigate, useParams, useLocation } from 'react-router-dom';
 import StatCard from '../../components/common/StatCard/StatCard.jsx';
 import StatusBadge from '../../components/common/StatusBadge/StatusBadge.jsx';
 import BillCard from '../../components/bills/BillCard.jsx';
 import RecordDetailModal from '../../components/common/RecordDetailModal/RecordDetailModal.jsx';
-import { getInitialBills, getInitialSubscriptions } from '../../utils/sampleData.js';
+import {
+  getCurrentUser,
+  getUserRecords,
+  createUserRecord,
+  updateUserRecord,
+  deleteUserRecord,
+  getActiveSessionId,
+  isSameActiveSession
+} from '../../services/api.js';
 import './Payments.css';
 
+const SUBS_PER_PAGE = 6;
+
 export default function Payments() {
+  const { subscriptionId } = useParams();
   const navigate = useNavigate();
+  const location = useLocation();
+  const currentUser = getCurrentUser();
+  const currentUserId = currentUser?.id || null;
 
   const getTodayString = () => {
     const today = new Date();
@@ -18,54 +32,90 @@ export default function Payments() {
     return `${year}-${month}-${day}`;
   };
 
-  const [bills, setBills] = useState(() => {
-    const saved = localStorage.getItem('lifeadmin_bills');
-    if (saved !== null) {
-      try {
-        const parsed = JSON.parse(saved);
-        if (Array.isArray(parsed)) return parsed;
-      } catch (error) {
-        void error;
-        return getInitialBills();
-      }
-    }
-    return getInitialBills();
-  });
+  const [bills, setBills] = useState([]);
+  const [subscriptions, setSubscriptions] = useState([]);
+  const [isLoading, setIsLoading] = useState(Boolean(currentUserId));
+  const [loadedUserId, setLoadedUserId] = useState(null);
+  const [loadError, setLoadError] = useState('');
+  const [actionError, setActionError] = useState('');
+  const [isSavingBill, setIsSavingBill] = useState(false);
+  const [isSavingSub, setIsSavingSub] = useState(false);
+  const [pendingBillIds, setPendingBillIds] = useState([]);
+  const [pendingSubIds, setPendingSubIds] = useState([]);
+
+  const loadPaymentsData = useCallback(async (userId) => {
+    const [billsData, subsData] = await Promise.all([
+      getUserRecords('bills', userId),
+      getUserRecords('subscriptions', userId)
+    ]);
+    return {
+      billsData,
+      subsData: subsData.map((item, idx) => ({
+        ...item,
+        id: item?.id || Date.now() + idx,
+        name: item?.name || item?.title || 'Untitled Subscription',
+        plan: item?.plan || null,
+        category: item?.category || 'Other',
+        price: Number(item?.price) || Number(item?.amount) || 0,
+        billingCycle: item?.billingCycle || 'Monthly',
+        nextRenewal: item?.nextRenewal || item?.dueDate || item?.renewalDate || getTodayString(),
+        cancellationDate: item?.cancellationDate || null,
+        status: item?.status || 'Active',
+        notes: item?.notes || '',
+        attachment: item?.attachment || null
+      }))
+    };
+  }, []);
 
   useEffect(() => {
-    localStorage.setItem('lifeadmin_bills', JSON.stringify(bills));
-  }, [bills]);
+    if (!currentUserId) return;
 
-  const [subscriptions, setSubscriptions] = useState(() => {
-    const savedData = localStorage.getItem('lifeadmin_subscriptions');
-    if (savedData) {
-      try {
-        const parsed = JSON.parse(savedData);
-        if (Array.isArray(parsed)) {
-          return parsed.map((item, idx) => ({
-            id: item?.id || Date.now() + idx,
-            name: item?.name || item?.title || 'Untitled Subscription',
-            plan: item?.plan || null,
-            category: item?.category || 'Other',
-            price: Number(item?.price) || Number(item?.amount) || 0,
-            billingCycle: item?.billingCycle || 'Monthly',
-            nextRenewal: item?.nextRenewal || item?.dueDate || item?.renewalDate || getTodayString(),
-            cancellationDate: item?.cancellationDate || null,
-            status: item?.status || 'Active',
-            notes: item?.notes || '',
-            attachment: item?.attachment || null
-          }));
-        }
-      } catch (e) {
-        void e;
+    let ignore = false;
+    const sessionId = getActiveSessionId();
+    loadPaymentsData(currentUserId)
+      .then(({ billsData, subsData }) => {
+        if (ignore || !isSameActiveSession(currentUserId, sessionId)) return;
+        setBills(billsData);
+        setSubscriptions(subsData);
+        setLoadedUserId(currentUserId);
+        setLoadError('');
+      })
+      .catch((err) => {
+        if (ignore || !isSameActiveSession(currentUserId, sessionId)) return;
+        setLoadError(err.message || 'Unable to load payments data from JSON Server.');
+      })
+      .finally(() => {
+        if (!ignore && isSameActiveSession(currentUserId, sessionId)) setIsLoading(false);
+      });
+
+    return () => {
+      ignore = true;
+    };
+  }, [currentUserId, loadPaymentsData]);
+
+  const handleRetryPayments = async () => {
+    if (!currentUserId || isLoading) return;
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setIsLoading(true);
+    setLoadError('');
+
+    try {
+      const { billsData, subsData } = await loadPaymentsData(sessionUserId);
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setBills(billsData);
+      setSubscriptions(subsData);
+      setLoadedUserId(sessionUserId);
+      setLoadError('');
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setLoadError(err.message || 'Unable to load payments data from JSON Server.');
+    } finally {
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        setIsLoading(false);
       }
     }
-    return getInitialSubscriptions();
-  });
-
-  useEffect(() => {
-    localStorage.setItem('lifeadmin_subscriptions', JSON.stringify(subscriptions));
-  }, [subscriptions]);
+  };
 
   const [showBillForm, setShowBillForm] = useState(false);
   const [billError, setBillError] = useState('');
@@ -82,8 +132,9 @@ export default function Payments() {
   const [subSearchTerm, setSubSearchTerm] = useState('');
   const [subCategoryFilter, setSubCategoryFilter] = useState('All');
   const [subStatusFilter, setSubStatusFilter] = useState('All');
-  const [showSubModal, setShowSubModal] = useState(false);
-  const [editingSubId, setEditingSubId] = useState(null);
+  const [subCurrentPage, setSubCurrentPage] = useState(1);
+  const [isAddSubModalOpen, setIsAddSubModalOpen] = useState(false);
+  const [subEditOverrides, setSubEditOverrides] = useState({});
   const [subDeleteConfirmId, setSubDeleteConfirmId] = useState(null);
   const [subFormData, setSubFormData] = useState({
     name: '',
@@ -102,6 +153,59 @@ export default function Payments() {
     recordType: 'bill'
   });
 
+  const isWaitingForPayments =
+    Boolean(currentUserId) &&
+    (isLoading || (loadedUserId !== currentUserId && !loadError));
+
+  const routeEditingSub = subscriptionId
+    ? subscriptions.find(
+        (s) =>
+          String(s.id) === String(subscriptionId) &&
+          Boolean(currentUserId) &&
+          s.userId === currentUserId
+      ) || null
+    : null;
+
+  const showSubModal = isAddSubModalOpen || Boolean(routeEditingSub);
+  const routeSubError = location.state?.routeSubError || '';
+
+  const activeSubFormData = routeEditingSub
+    ? {
+        name: routeEditingSub.name || '',
+        category: routeEditingSub.category || 'Other',
+        price: routeEditingSub.price || '',
+        billingCycle: routeEditingSub.billingCycle || 'Monthly',
+        nextRenewal: routeEditingSub.nextRenewal || '',
+        status: routeEditingSub.status || 'Active',
+        notes: routeEditingSub.notes || '',
+        ...subEditOverrides
+      }
+    : subFormData;
+
+  useEffect(() => {
+    if (!subscriptionId || isWaitingForPayments || routeEditingSub) {
+      return;
+    }
+
+    navigate('/payments', {
+      replace: true,
+      state: loadError
+        ? undefined
+        : {
+            routeSubError: 'The requested subscription could not be found or is inaccessible.'
+          }
+    });
+  }, [subscriptionId, isWaitingForPayments, routeEditingSub, loadError, navigate]);
+
+  const handleCloseSubModal = useCallback(() => {
+    setIsAddSubModalOpen(false);
+    setSubEditOverrides({});
+    setSubFormErrors({});
+    if (subscriptionId) {
+      navigate('/payments');
+    }
+  }, [subscriptionId, navigate]);
+
   useEffect(() => {
     if (!showBillForm && !showSubModal && !subDeleteConfirmId) return;
 
@@ -110,7 +214,7 @@ export default function Payments() {
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
         setShowBillForm(false);
-        setShowSubModal(false);
+        handleCloseSubModal();
         setSubDeleteConfirmId(null);
       }
     };
@@ -121,7 +225,7 @@ export default function Payments() {
       document.body.style.overflow = '';
       window.removeEventListener('keydown', handleKeyDown);
     };
-  }, [showBillForm, showSubModal, subDeleteConfirmId]);
+  }, [showBillForm, showSubModal, subDeleteConfirmId, handleCloseSubModal]);
 
   const formatCurrency = (amount) => {
     const num = Number(amount) || 0;
@@ -182,8 +286,9 @@ export default function Payments() {
     }));
   };
 
-  const handleCreateBill = (e) => {
+  const handleCreateBill = async (e) => {
     e.preventDefault();
+    if (isSavingBill) return;
 
     if (!newBill.name.trim()) {
       setBillError('Bill name cannot be empty.');
@@ -200,7 +305,12 @@ export default function Payments() {
       return;
     }
 
-    const created = {
+    if (!currentUserId) {
+      setBillError('Authentication required. Please log in again.');
+      return;
+    }
+
+    const createdPayload = {
       id: Date.now(),
       name: newBill.name.trim(),
       category: newBill.category.trim() || 'General',
@@ -211,18 +321,32 @@ export default function Payments() {
       notes: newBill.notes.trim()
     };
 
-    setBills((prev) => [...prev, created]);
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setIsSavingBill(true);
     setBillError('');
-    setNewBill({
-      name: '',
-      category: '',
-      amount: '',
-      dueDate: '',
-      status: 'Pending',
-      recurring: false,
-      notes: ''
-    });
-    setShowBillForm(false);
+    try {
+      const savedBill = await createUserRecord('bills', createdPayload, sessionUserId);
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setBills((prev) => [...prev, savedBill]);
+      setNewBill({
+        name: '',
+        category: '',
+        amount: '',
+        dueDate: '',
+        status: 'Pending',
+        recurring: false,
+        notes: ''
+      });
+      setShowBillForm(false);
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setBillError(err.message || 'Unable to save bill to JSON Server.');
+    } finally {
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        setIsSavingBill(false);
+      }
+    }
   };
 
   const handleOpenAddBill = () => {
@@ -239,18 +363,57 @@ export default function Payments() {
     setShowBillForm(true);
   };
 
-  const handleToggleBillStatus = (id) => {
-    setBills((prev) =>
-      prev.map((bill) =>
-        bill.id === id
-          ? { ...bill, status: bill.status === 'Paid' ? 'Pending' : 'Paid' }
-          : bill
-      )
-    );
+  const handleToggleBillStatus = async (id) => {
+    if (!currentUserId || pendingBillIds.includes(id)) return;
+    const target = bills.find((b) => String(b.id) === String(id));
+    if (!target) return;
+
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    const nextStatus = target.status === 'Paid' ? 'Pending' : 'Paid';
+    setPendingBillIds((prev) => [...prev, id]);
+    setActionError('');
+
+    try {
+      const updatedBill = await updateUserRecord(
+        'bills',
+        id,
+        { status: nextStatus },
+        sessionUserId,
+        target
+      );
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setBills((prev) =>
+        prev.map((bill) => (String(bill.id) === String(id) ? updatedBill : bill))
+      );
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setActionError(err.message || 'Unable to update bill status.');
+    } finally {
+      setPendingBillIds((prev) => prev.filter((itemId) => itemId !== id));
+    }
   };
 
-  const handleDeleteBill = (id) => {
-    setBills((prev) => prev.filter((b) => b.id !== id));
+  const handleDeleteBill = async (id) => {
+    if (!currentUserId || pendingBillIds.includes(id)) return;
+    const target = bills.find((b) => String(b.id) === String(id));
+    if (!target) return;
+
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setPendingBillIds((prev) => [...prev, id]);
+    setActionError('');
+
+    try {
+      await deleteUserRecord('bills', id, sessionUserId, target);
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setBills((prev) => prev.filter((b) => String(b.id) !== String(id)));
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setActionError(err.message || 'Unable to delete bill.');
+    } finally {
+      setPendingBillIds((prev) => prev.filter((itemId) => itemId !== id));
+    }
   };
 
   const handleOpenBillDetails = (bill) => {
@@ -262,7 +425,10 @@ export default function Payments() {
   };
 
   const handleOpenAddSub = () => {
-    setEditingSubId(null);
+    setSubEditOverrides({});
+    if (subscriptionId) {
+      navigate('/payments');
+    }
     setSubFormData({
       name: '',
       category: 'Entertainment',
@@ -273,80 +439,152 @@ export default function Payments() {
       notes: ''
     });
     setSubFormErrors({});
-    setShowSubModal(true);
+    setIsAddSubModalOpen(true);
   };
 
   const handleOpenEditSub = (sub) => {
-    setEditingSubId(sub.id);
-    setSubFormData({
-      name: sub.name || '',
-      category: sub.category || 'Other',
-      price: sub.price || '',
-      billingCycle: sub.billingCycle || 'Monthly',
-      nextRenewal: sub.nextRenewal || '',
-      status: sub.status || 'Active',
-      notes: sub.notes || ''
-    });
+    if (!sub || !sub.id) return;
+    setIsAddSubModalOpen(false);
+    setSubEditOverrides({});
     setSubFormErrors({});
-    setShowSubModal(true);
+    navigate(`/payments/subscriptions/${sub.id}/edit`);
   };
 
-  const handleToggleSubStatus = (id) => {
-    setSubscriptions((prev) =>
-      prev.map((sub) => {
-        if (sub.id === id) {
-          const nextStatus = sub.status === 'Active' ? 'Cancelled' : 'Active';
-          return {
-            ...sub,
-            status: nextStatus,
-            cancellationDate: nextStatus === 'Cancelled' ? getTodayString() : null
-          };
-        }
-        return sub;
-      })
-    );
+  const handleToggleSubStatus = async (id) => {
+    if (!currentUserId || pendingSubIds.includes(id)) return;
+    const target = subscriptions.find((s) => String(s.id) === String(id));
+    if (!target) return;
+
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    const nextStatus = target.status === 'Active' ? 'Cancelled' : 'Active';
+    const cancellationDate = nextStatus === 'Cancelled' ? getTodayString() : null;
+    setPendingSubIds((prev) => [...prev, id]);
+    setActionError('');
+
+    try {
+      const updatedSub = await updateUserRecord(
+        'subscriptions',
+        id,
+        { status: nextStatus, cancellationDate },
+        sessionUserId,
+        target
+      );
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setSubscriptions((prev) =>
+        prev.map((sub) => (String(sub.id) === String(id) ? updatedSub : sub))
+      );
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setActionError(err.message || 'Unable to update subscription status.');
+    } finally {
+      setPendingSubIds((prev) => prev.filter((itemId) => itemId !== id));
+    }
   };
 
-  const handleConfirmDeleteSub = (id) => {
-    setSubscriptions((prev) => prev.filter((s) => s.id !== id));
-    setSubDeleteConfirmId(null);
+  const handleConfirmDeleteSub = async (id) => {
+    if (!currentUserId || pendingSubIds.includes(id)) return;
+    const target = subscriptions.find((s) => String(s.id) === String(id));
+    if (!target) {
+      setSubDeleteConfirmId(null);
+      return;
+    }
+
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setPendingSubIds((prev) => [...prev, id]);
+    setActionError('');
+
+    try {
+      await deleteUserRecord('subscriptions', id, sessionUserId, target);
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      if (String(routeEditingSub?.id) === String(id)) {
+        handleCloseSubModal();
+      }
+      setSubscriptions((prev) => prev.filter((s) => String(s.id) !== String(id)));
+      setSubDeleteConfirmId(null);
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setSubDeleteConfirmId(null);
+      setActionError(err.message || 'Unable to delete subscription.');
+    } finally {
+      setPendingSubIds((prev) => prev.filter((itemId) => itemId !== id));
+    }
   };
 
-  const handleSubSubmit = (e) => {
+  const handleSubInputChange = (field, value) => {
+    if (routeEditingSub) {
+      setSubEditOverrides((prev) => ({ ...prev, [field]: value }));
+    } else {
+      setSubFormData((prev) => ({ ...prev, [field]: value }));
+    }
+  };
+
+  const handleSubSubmit = async (e) => {
     e.preventDefault();
+    if (isSavingSub) return;
     const errors = {};
 
-    if (!subFormData.name.trim()) errors.name = 'Service name is required';
-    if (!subFormData.price || Number(subFormData.price) <= 0) errors.price = 'Valid price required';
-    if (!subFormData.nextRenewal) errors.nextRenewal = 'Renewal date is required';
+    if (!activeSubFormData.name.trim()) errors.name = 'Service name is required';
+    if (!activeSubFormData.price || Number(activeSubFormData.price) <= 0) errors.price = 'Valid price required';
+    if (!activeSubFormData.nextRenewal) errors.nextRenewal = 'Renewal date is required';
 
     if (Object.keys(errors).length > 0) {
       setSubFormErrors(errors);
       return;
     }
 
-    if (editingSubId) {
-      setSubscriptions((prev) =>
-        prev.map((s) =>
-          s.id === editingSubId
-            ? {
-                ...s,
-                ...subFormData,
-                price: Number(subFormData.price)
-              }
-            : s
-        )
-      );
-    } else {
-      const created = {
-        id: Date.now(),
-        ...subFormData,
-        price: Number(subFormData.price)
-      };
-      setSubscriptions((prev) => [created, ...prev]);
+    if (!currentUserId) {
+      setSubFormErrors({ submit: 'Authentication required. Please log in again.' });
+      return;
     }
 
-    setShowSubModal(false);
+    const sessionUserId = currentUserId;
+    const sessionId = getActiveSessionId();
+    setIsSavingSub(true);
+    setSubFormErrors({});
+
+    try {
+      if (routeEditingSub) {
+        const { id: targetSubId, ...subUpdates } = {
+          id: routeEditingSub.id,
+          ...activeSubFormData,
+          price: Number(activeSubFormData.price)
+        };
+        const updatedSub = await updateUserRecord(
+          'subscriptions',
+          targetSubId,
+          subUpdates,
+          sessionUserId,
+          routeEditingSub
+        );
+        if (!isSameActiveSession(sessionUserId, sessionId)) return;
+        setSubscriptions((prev) =>
+          prev.map((s) => (String(s.id) === String(targetSubId) ? updatedSub : s))
+        );
+      } else {
+        const createdSub = await createUserRecord(
+          'subscriptions',
+          {
+            id: Date.now(),
+            ...activeSubFormData,
+            price: Number(activeSubFormData.price)
+          },
+          sessionUserId
+        );
+        if (!isSameActiveSession(sessionUserId, sessionId)) return;
+        setSubscriptions((prev) => [createdSub, ...prev]);
+      }
+
+      handleCloseSubModal();
+    } catch (err) {
+      if (!isSameActiveSession(sessionUserId, sessionId)) return;
+      setSubFormErrors({ submit: err.message || 'Unable to save subscription to JSON Server.' });
+    } finally {
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        setIsSavingSub(false);
+      }
+    }
   };
 
   const handleOpenSubDetails = (sub) => {
@@ -379,6 +617,14 @@ export default function Payments() {
     });
   }, [subscriptions, subSearchTerm, subCategoryFilter, subStatusFilter]);
 
+  const totalSubPages = Math.ceil(filteredSubscriptions.length / SUBS_PER_PAGE);
+  const safeSubPage = totalSubPages > 0 ? Math.min(subCurrentPage, totalSubPages) : 1;
+  const subStartIndex = (safeSubPage - 1) * SUBS_PER_PAGE;
+  const paginatedSubscriptions = filteredSubscriptions.slice(
+    subStartIndex,
+    subStartIndex + SUBS_PER_PAGE
+  );
+
   const hasActiveSubFilters =
     subSearchTerm.trim() !== '' ||
     subCategoryFilter !== 'All' ||
@@ -388,6 +634,7 @@ export default function Payments() {
     setSubSearchTerm('');
     setSubCategoryFilter('All');
     setSubStatusFilter('All');
+    setSubCurrentPage(1);
   };
 
   return (
@@ -401,12 +648,190 @@ export default function Payments() {
         </div>
       </header>
 
+      {(loadError || actionError || routeSubError) && (
+        <div
+          className="form-error-banner"
+          role="alert"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: '12px',
+            flexWrap: 'wrap'
+          }}
+        >
+          <span>⚠️ {routeSubError || loadError || actionError}</span>
+          {loadError && (
+            <button
+              type="button"
+              className="btn-secondary"
+              onClick={handleRetryPayments}
+              disabled={isLoading}
+              style={{ flexShrink: 0, padding: '6px 12px', fontSize: '12px' }}
+            >
+              {isLoading ? 'Retrying...' : 'Retry'}
+            </button>
+          )}
+        </div>
+      )}
+
       <section className="stats-row">
         <StatCard label="Monthly Subscriptions" number={formatCurrency(monthlySubscriptionTotal)} />
         <StatCard label="Pending Bills" number={`${pendingBills.length} (${formatCurrency(pendingBillsTotal)})`} />
         <StatCard label="Active Subscriptions" number={activeSubscriptions.length} />
         <StatCard label="Due in Next 7 Days" number={totalUpcomingPayments7Days} />
       </section>
+
+      {(() => {
+        const todayStr = getTodayString();
+        const paidBills = bills.filter((b) => b.status === 'Paid');
+        const overdueBills = bills.filter(
+          (b) => b.status !== 'Paid' && Boolean(b.dueDate) && b.dueDate < todayStr
+        );
+        const upcomingPendingBills = bills.filter(
+          (b) => b.status !== 'Paid' && (!b.dueDate || b.dueDate >= todayStr)
+        );
+
+        const paidBillsTotal = paidBills.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+        const overdueBillsTotal = overdueBills.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+        const upcomingPendingTotal = upcomingPendingBills.reduce((sum, b) => sum + (Number(b.amount) || 0), 0);
+        const annualSubscriptionTotal = monthlySubscriptionTotal * 12;
+
+        const now = new Date();
+        const monthBuckets = [];
+        for (let offset = -5; offset <= 0; offset += 1) {
+          const d = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+          const monthKey = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+          const label = d.toLocaleDateString('en-IN', { month: 'short', year: '2-digit' });
+          monthBuckets.push({ monthKey, label, total: 0 });
+        }
+
+        paidBills.forEach((b) => {
+          const dateVal = b.paidDate || b.dueDate;
+          if (!dateVal || typeof dateVal !== 'string' || dateVal.length < 7) return;
+          const key = dateVal.slice(0, 7);
+          const bucket = monthBuckets.find((m) => m.monthKey === key);
+          if (bucket) {
+            bucket.total += Number(b.amount) || 0;
+          }
+        });
+
+        const maxMonthTotal = Math.max(...monthBuckets.map((m) => m.total), 0);
+        const hasAnyMonthlyPaid = monthBuckets.some((m) => m.total > 0);
+
+        const categoryMap = {};
+        let totalBillSpending = 0;
+        bills.forEach((b) => {
+          const amt = Number(b.amount) || 0;
+          const cat = b.category || 'General';
+          categoryMap[cat] = (categoryMap[cat] || 0) + amt;
+          totalBillSpending += amt;
+        });
+
+        const categoryBreakdown = Object.entries(categoryMap)
+          .map(([category, total]) => ({
+            category,
+            total,
+            percent: totalBillSpending > 0 ? Math.round((total / totalBillSpending) * 100) : 0
+          }))
+          .sort((a, b) => b.total - a.total);
+
+        return (
+          <section className="unified-module-section payment-analytics-section">
+            <div className="unified-section-header">
+              <div className="section-title-group">
+                <h2 className="section-title">Payment Analytics</h2>
+                <p className="section-subtitle">
+                  Financial breakdown across paid, upcoming, overdue bills, and subscription commitments.
+                </p>
+              </div>
+            </div>
+
+            <div className="payment-analytics-summary">
+              <div className="payment-summary-card">
+                <span className="payment-summary-label">Paid Bills</span>
+                <strong className="payment-summary-value">{formatCurrency(paidBillsTotal)}</strong>
+              </div>
+              <div className="payment-summary-card">
+                <span className="payment-summary-label">Pending (Upcoming)</span>
+                <strong className="payment-summary-value">{formatCurrency(upcomingPendingTotal)}</strong>
+              </div>
+              <div className="payment-summary-card payment-summary-overdue">
+                <span className="payment-summary-label">Overdue Bills</span>
+                <strong className="payment-summary-value">{formatCurrency(overdueBillsTotal)}</strong>
+              </div>
+              <div className="payment-summary-card">
+                <span className="payment-summary-label">Monthly Subscriptions</span>
+                <strong className="payment-summary-value">{formatCurrency(monthlySubscriptionTotal)}</strong>
+              </div>
+              <div className="payment-summary-card">
+                <span className="payment-summary-label">Annual Subscriptions</span>
+                <strong className="payment-summary-value">{formatCurrency(annualSubscriptionTotal)}</strong>
+              </div>
+            </div>
+
+            <div className="payment-analytics-grid">
+              <div className="payment-analytics-panel">
+                <h3 className="payment-panel-title">6-Month Paid Bills (by Payment / Due Date)</h3>
+                {!hasAnyMonthlyPaid ? (
+                  <p className="payment-panel-empty">
+                    No paid bill records found in the last 6 months.
+                  </p>
+                ) : (
+                  <div className="payment-bar-chart">
+                    {monthBuckets.map((m) => {
+                      const heightPct = maxMonthTotal > 0 ? Math.round((m.total / maxMonthTotal) * 100) : 0;
+                      return (
+                        <div key={m.monthKey} className="payment-bar-col">
+                          <span className="payment-bar-amount">{formatCurrency(m.total)}</span>
+                          <div className="payment-bar-track">
+                            <div
+                              className="payment-bar-fill"
+                              style={{ height: `${heightPct}%` }}
+                            />
+                          </div>
+                          <span className="payment-bar-label">{m.label}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+              </div>
+
+              <div className="payment-analytics-panel">
+                <h3 className="payment-panel-title">Bill Amount Distribution</h3>
+                <p className="payment-panel-empty">
+                  Recorded bill amounts by category, including both paid and unpaid bills.
+                </p>
+                {categoryBreakdown.length === 0 ? (
+                  <p className="payment-panel-empty">
+                    Add bills to see bill amount distribution.
+                  </p>
+                ) : (
+                  <div className="payment-category-list">
+                    {categoryBreakdown.map((item) => (
+                      <div key={item.category} className="payment-category-item">
+                        <div className="payment-category-row">
+                          <span className="payment-category-name">{item.category}</span>
+                          <span className="payment-category-meta">
+                            {formatCurrency(item.total)} ({item.percent}%)
+                          </span>
+                        </div>
+                        <div className="payment-progress-track">
+                          <div
+                            className="payment-progress-fill"
+                            style={{ width: `${item.percent}%` }}
+                          />
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          </section>
+        );
+      })()}
 
       <section className="unified-module-section">
         <div className="unified-section-header">
@@ -541,11 +966,12 @@ export default function Payments() {
                       type="button"
                       onClick={() => setShowBillForm(false)}
                       className="btn-secondary"
+                      disabled={isSavingBill}
                     >
                       Cancel
                     </button>
-                    <button type="submit" className="btn-primary">
-                      Save Bill
+                    <button type="submit" className="btn-primary" disabled={isSavingBill}>
+                      {isSavingBill ? 'Saving...' : 'Save Bill'}
                     </button>
                   </div>
                 </form>
@@ -554,7 +980,28 @@ export default function Payments() {
           </div>
         )}
 
-        {bills.length === 0 ? (
+        {isLoading && bills.length === 0 ? (
+          <div className="empty-docs-card">
+            <h3 className="empty-docs-title">Loading bills...</h3>
+            <p className="empty-docs-subtitle">Fetching your bills from JSON Server.</p>
+          </div>
+        ) : loadError && bills.length === 0 ? (
+          <div className="empty-docs-card">
+            <span className="empty-docs-icon">⚠️</span>
+            <h3 className="empty-docs-title">Unable to load bills</h3>
+            <p className="empty-docs-subtitle">
+              JSON Server could not be reached. Please start the server and click Retry.
+            </p>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={handleRetryPayments}
+              disabled={isLoading}
+            >
+              {isLoading ? 'Retrying...' : 'Retry'}
+            </button>
+          </div>
+        ) : bills.length === 0 ? (
           <div className="empty-docs-card">
             <span className="empty-docs-icon">💳</span>
             <h3 className="empty-docs-title">No bills found</h3>
@@ -617,7 +1064,10 @@ export default function Payments() {
               className="subs-search-input"
               placeholder="Search subscriptions by name, category, or plan..."
               value={subSearchTerm}
-              onChange={(e) => setSubSearchTerm(e.target.value)}
+              onChange={(e) => {
+                setSubSearchTerm(e.target.value);
+                setSubCurrentPage(1);
+              }}
             />
           </div>
 
@@ -627,7 +1077,10 @@ export default function Payments() {
               <select
                 id="sub-filter-category"
                 value={subCategoryFilter}
-                onChange={(e) => setSubCategoryFilter(e.target.value)}
+                onChange={(e) => {
+                  setSubCategoryFilter(e.target.value);
+                  setSubCurrentPage(1);
+                }}
               >
                 <option value="All">All Categories</option>
                 <option value="Entertainment">Entertainment</option>
@@ -643,7 +1096,10 @@ export default function Payments() {
               <select
                 id="sub-filter-status"
                 value={subStatusFilter}
-                onChange={(e) => setSubStatusFilter(e.target.value)}
+                onChange={(e) => {
+                  setSubStatusFilter(e.target.value);
+                  setSubCurrentPage(1);
+                }}
               >
                 <option value="All">All Statuses</option>
                 <option value="Active">Active</option>
@@ -663,28 +1119,50 @@ export default function Payments() {
           </div>
         </div>
 
-        {filteredSubscriptions.length === 0 ? (
+        {(isLoading || isWaitingForPayments) && subscriptions.length === 0 ? (
+          <div className="empty-docs-card">
+            <h3 className="empty-docs-title">Loading subscriptions...</h3>
+            <p className="empty-docs-subtitle">Fetching your subscriptions from JSON Server.</p>
+          </div>
+        ) : loadError && subscriptions.length === 0 ? (
+          <div className="empty-docs-card">
+            <span className="empty-docs-icon">⚠️</span>
+            <h3 className="empty-docs-title">Unable to load subscriptions</h3>
+            <p className="empty-docs-subtitle">
+              JSON Server could not be reached. Please start the server and click Retry.
+            </p>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={handleRetryPayments}
+              disabled={isLoading}
+            >
+              {isLoading ? 'Retrying...' : 'Retry'}
+            </button>
+          </div>
+        ) : filteredSubscriptions.length === 0 ? (
           <div className="empty-docs-card">
             <span className="empty-docs-icon">🔁</span>
             <h3 className="empty-docs-title">No subscriptions found</h3>
             <p className="empty-docs-subtitle">Click "+ Add Subscription" to start tracking your recurring renewals.</p>
           </div>
         ) : (
-          <div className="subs-table-card">
-            <table className="subs-table">
-              <thead>
-                <tr>
-                  <th>Service</th>
-                  <th>Category</th>
-                  <th>Price & Cycle</th>
-                  <th>Monthly Eq.</th>
-                  <th>Next Renewal</th>
-                  <th>Status</th>
-                  <th style={{ textAlign: 'right' }}>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredSubscriptions.map((sub) => {
+          <>
+            <div className="subs-table-card">
+              <table className="subs-table">
+                <thead>
+                  <tr>
+                    <th>Service</th>
+                    <th>Category</th>
+                    <th>Price & Cycle</th>
+                    <th>Monthly Eq.</th>
+                    <th>Next Renewal</th>
+                    <th>Status</th>
+                    <th style={{ textAlign: 'right' }}>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {paginatedSubscriptions.map((sub) => {
                   const daysUntil = getDaysUntilRenewal(sub.nextRenewal);
                   const isRenewingSoon =
                     sub.status === 'Active' && daysUntil !== null && daysUntil >= 0 && daysUntil <= 7;
@@ -786,13 +1264,40 @@ export default function Payments() {
               </tbody>
             </table>
           </div>
+
+          {filteredSubscriptions.length > SUBS_PER_PAGE && (
+            <nav className="payments-pagination" aria-label="Subscriptions pagination">
+              <span className="payments-pagination-info">
+                Page {safeSubPage} of {totalSubPages} ({filteredSubscriptions.length} subscriptions)
+              </span>
+              <div className="payments-pagination-controls">
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setSubCurrentPage(safeSubPage - 1)}
+                  disabled={safeSubPage <= 1}
+                >
+                  ← Previous
+                </button>
+                <button
+                  type="button"
+                  className="btn-secondary"
+                  onClick={() => setSubCurrentPage(safeSubPage + 1)}
+                  disabled={safeSubPage >= totalSubPages}
+                >
+                  Next →
+                </button>
+              </div>
+            </nav>
+          )}
+          </>
         )}
       </section>
 
       {showSubModal && (
         <div
           className="modal-overlay"
-          onClick={() => setShowSubModal(false)}
+          onClick={handleCloseSubModal}
           role="dialog"
           aria-modal="true"
           aria-labelledby="sub-modal-title"
@@ -803,12 +1308,12 @@ export default function Payments() {
           >
             <div className="modal-header">
               <h3 className="modal-title" id="sub-modal-title">
-                {editingSubId ? 'Edit Subscription' : 'Add New Subscription'}
+                {routeEditingSub ? 'Edit Subscription' : 'Add New Subscription'}
               </h3>
               <button
                 type="button"
                 className="modal-close-btn"
-                onClick={() => setShowSubModal(false)}
+                onClick={handleCloseSubModal}
                 aria-label="Close modal"
               >
                 ✕
@@ -816,6 +1321,12 @@ export default function Payments() {
             </div>
 
             <div className="modal-body">
+              {subFormErrors.submit && (
+                <div className="form-error-banner" role="alert">
+                  ⚠️ {subFormErrors.submit}
+                </div>
+              )}
+
               <form onSubmit={handleSubSubmit}>
                 <div className="payments-form-grid">
                   <div className="form-group payments-field-full">
@@ -823,8 +1334,8 @@ export default function Payments() {
                     <input
                       id="sub-name"
                       type="text"
-                      value={subFormData.name}
-                      onChange={(e) => setSubFormData({ ...subFormData, name: e.target.value })}
+                      value={activeSubFormData.name}
+                      onChange={(e) => handleSubInputChange('name', e.target.value)}
                       placeholder="e.g. Netflix, Spotify, GitHub"
                     />
                     {subFormErrors.name && (
@@ -836,8 +1347,8 @@ export default function Payments() {
                     <label htmlFor="sub-category">Category</label>
                     <select
                       id="sub-category"
-                      value={subFormData.category}
-                      onChange={(e) => setSubFormData({ ...subFormData, category: e.target.value })}
+                      value={activeSubFormData.category}
+                      onChange={(e) => handleSubInputChange('category', e.target.value)}
                     >
                       <option value="Entertainment">Entertainment</option>
                       <option value="Music">Music</option>
@@ -851,8 +1362,8 @@ export default function Payments() {
                     <label htmlFor="sub-billing-cycle">Billing Cycle</label>
                     <select
                       id="sub-billing-cycle"
-                      value={subFormData.billingCycle}
-                      onChange={(e) => setSubFormData({ ...subFormData, billingCycle: e.target.value })}
+                      value={activeSubFormData.billingCycle}
+                      onChange={(e) => handleSubInputChange('billingCycle', e.target.value)}
                     >
                       <option value="Monthly">Monthly</option>
                       <option value="Yearly">Yearly</option>
@@ -864,8 +1375,8 @@ export default function Payments() {
                     <input
                       id="sub-price"
                       type="number"
-                      value={subFormData.price}
-                      onChange={(e) => setSubFormData({ ...subFormData, price: e.target.value })}
+                      value={activeSubFormData.price}
+                      onChange={(e) => handleSubInputChange('price', e.target.value)}
                       placeholder="e.g. 499"
                       min="1"
                     />
@@ -879,8 +1390,8 @@ export default function Payments() {
                     <input
                       id="sub-renewal-date"
                       type="date"
-                      value={subFormData.nextRenewal}
-                      onChange={(e) => setSubFormData({ ...subFormData, nextRenewal: e.target.value })}
+                      value={activeSubFormData.nextRenewal}
+                      onChange={(e) => handleSubInputChange('nextRenewal', e.target.value)}
                     />
                     {subFormErrors.nextRenewal && (
                       <span className="field-error-text">{subFormErrors.nextRenewal}</span>
@@ -892,8 +1403,8 @@ export default function Payments() {
                     <input
                       id="sub-notes"
                       type="text"
-                      value={subFormData.notes}
-                      onChange={(e) => setSubFormData({ ...subFormData, notes: e.target.value })}
+                      value={activeSubFormData.notes}
+                      onChange={(e) => handleSubInputChange('notes', e.target.value)}
                       placeholder="Optional details or plan info"
                     />
                   </div>
@@ -902,13 +1413,14 @@ export default function Payments() {
                 <div className="payments-form-actions">
                   <button
                     type="button"
-                    onClick={() => setShowSubModal(false)}
+                    onClick={handleCloseSubModal}
                     className="btn-secondary"
+                    disabled={isSavingSub}
                   >
                     Cancel
                   </button>
-                  <button type="submit" className="btn-primary">
-                    {editingSubId ? 'Save Changes' : 'Create Subscription'}
+                  <button type="submit" className="btn-primary" disabled={isSavingSub}>
+                    {isSavingSub ? 'Saving...' : routeEditingSub ? 'Save Changes' : 'Create Subscription'}
                   </button>
                 </div>
               </form>
