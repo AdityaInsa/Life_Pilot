@@ -1,10 +1,14 @@
 import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { ensureDemoDataInitialized } from '../../../utils/sampleData';
+import { useDispatch } from 'react-redux';
+import { clearTasks } from '../../../redux/tasksSlice';
+import { DEFAULT_DEMO_CATEGORIES, ensureDemoCredentialsInitialized } from '../../../utils/sampleData';
+import { apiGet, apiPost, apiDelete, getUserRecords } from '../../../services/api';
 import './AuthDrawer.css';
 
 function AuthDrawer({ isOpen, mode = 'login', onSwitchMode, onClose }) {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   const [loginEmail, setLoginEmail] = useState('');
   const [loginPassword, setLoginPassword] = useState('');
@@ -68,7 +72,7 @@ function AuthDrawer({ isOpen, mode = 'login', onSwitchMode, onClose }) {
   };
 
   const getRegisteredUsers = () => {
-    ensureDemoDataInitialized();
+    ensureDemoCredentialsInitialized();
     try {
       const stored = localStorage.getItem('lifepilot_users');
       if (stored) {
@@ -83,6 +87,7 @@ function AuthDrawer({ isOpen, mode = 'login', onSwitchMode, onClose }) {
 
   const handleLoginSubmit = (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError('');
     setSuccess('');
 
@@ -115,6 +120,7 @@ function AuthDrawer({ isOpen, mode = 'login', onSwitchMode, onClose }) {
       name: matchedUser.name,
       email: matchedUser.email
     };
+    dispatch(clearTasks());
     localStorage.setItem('lifepilot_current_user', JSON.stringify(sessionUser));
 
     setIsSubmitting(true);
@@ -128,8 +134,9 @@ function AuthDrawer({ isOpen, mode = 'login', onSwitchMode, onClose }) {
     }, 700);
   };
 
-  const handleRegisterSubmit = (e) => {
+  const handleRegisterSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError('');
     setSuccess('');
 
@@ -168,26 +175,75 @@ function AuthDrawer({ isOpen, mode = 'login', onSwitchMode, onClose }) {
       return;
     }
 
-    const newUser = {
-      id: `user-${Date.now()}`,
-      name: trimmedName,
-      email: normalizedEmail,
-      password: regPassword
-    };
-
-    const updatedUsers = [...existingUsers, newUser];
-    localStorage.setItem('lifepilot_users', JSON.stringify(updatedUsers));
-
     setIsSubmitting(true);
-    setSuccess('Account created successfully! Switching to sign in...');
+    const newUserId = `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    let userCreatedOnServer = false;
 
-    setTimeout(() => {
+    try {
+      const serverMatches = await apiGet(`/users?email=${encodeURIComponent(normalizedEmail)}`);
+      if (Array.isArray(serverMatches) && serverMatches.length > 0) {
+        setError('An account with this email already exists on the server. Please log in.');
+        setIsSubmitting(false);
+        return;
+      }
+
+      await apiPost('/users', {
+        id: newUserId,
+        name: trimmedName,
+        email: normalizedEmail
+      });
+      userCreatedOnServer = true;
+
+      const existingCategories = await getUserRecords('taskCategories', newUserId);
+      const existingNames = new Set(
+        existingCategories.map((c) => (c.name || '').trim().toLowerCase())
+      );
+
+      for (let i = 0; i < DEFAULT_DEMO_CATEGORIES.length; i += 1) {
+        const catName = DEFAULT_DEMO_CATEGORIES[i];
+        if (!existingNames.has(catName.toLowerCase())) {
+          await apiPost('/taskCategories', {
+            id: `cat-${newUserId}-${i + 1}`,
+            name: catName,
+            userId: newUserId
+          });
+          existingNames.add(catName.toLowerCase());
+        }
+      }
+
+      const newUser = {
+        id: newUserId,
+        name: trimmedName,
+        email: normalizedEmail,
+        password: regPassword
+      };
+
+      const updatedUsers = [...existingUsers, newUser];
+      localStorage.setItem('lifepilot_users', JSON.stringify(updatedUsers));
+
+      setSuccess('Account created successfully! Switching to sign in...');
+
+      setTimeout(() => {
+        setIsSubmitting(false);
+        setLoginEmail(normalizedEmail);
+        setLoginPassword('');
+        handleSwitch('login');
+        setSuccess('Account created! Please enter your password to sign in.');
+      }, 1100);
+    } catch (err) {
+      if (userCreatedOnServer) {
+        try {
+          await apiDelete(`/users/${encodeURIComponent(newUserId)}`);
+        } catch {
+          void null;
+        }
+      }
+      setError(
+        err.message ||
+          'Unable to initialize your account on JSON Server. Please make sure the server is running.'
+      );
       setIsSubmitting(false);
-      setLoginEmail(normalizedEmail);
-      setLoginPassword('');
-      handleSwitch('login');
-      setSuccess('Account created! Please enter your password to sign in.');
-    }, 1100);
+    }
   };
 
   return (

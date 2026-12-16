@@ -1,13 +1,16 @@
 import { useState, useEffect } from 'react';
 import { Link, useNavigate, Navigate } from 'react-router-dom';
-import { ensureDemoDataInitialized } from '../../utils/sampleData';
+import { useDispatch } from 'react-redux';
+import { clearTasks } from '../../redux/tasksSlice';
+import { ensureDemoCredentialsInitialized } from '../../utils/sampleData';
 import './Auth.css';
 
 function Login() {
   const navigate = useNavigate();
+  const dispatch = useDispatch();
 
   useEffect(() => {
-    ensureDemoDataInitialized();
+    ensureDemoCredentialsInitialized();
   }, []);
 
   const [email, setEmail] = useState('');
@@ -70,6 +73,7 @@ function Login() {
       email: matchedUser.email
     };
 
+    dispatch(clearTasks());
     localStorage.setItem('lifepilot_current_user', JSON.stringify(sessionUser));
 
     setIsSubmitting(true);

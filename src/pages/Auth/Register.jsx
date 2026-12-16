@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, Navigate } from 'react-router-dom';
+import { DEFAULT_DEMO_CATEGORIES, ensureDemoCredentialsInitialized } from '../../utils/sampleData';
+import { apiGet, apiPost, apiDelete, getUserRecords } from '../../services/api';
 import './Auth.css';
 
 function Register() {
@@ -34,8 +36,9 @@ function Register() {
     return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(emailStr);
   };
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
+    if (isSubmitting) return;
     setError('');
     setSuccess('');
 
@@ -63,6 +66,8 @@ function Register() {
       return;
     }
 
+    ensureDemoCredentialsInitialized();
+
     let existingUsers = [];
     try {
       const storedUsers = localStorage.getItem('lifepilot_users');
@@ -86,22 +91,71 @@ function Register() {
       return;
     }
 
-    const newUser = {
-      id: `user-${Date.now()}`,
-      name: trimmedName,
-      email: normalizedEmail,
-      password: password
-    };
-
-    const updatedUsers = [...existingUsers, newUser];
-    localStorage.setItem('lifepilot_users', JSON.stringify(updatedUsers));
-
     setIsSubmitting(true);
-    setSuccess('Account created successfully! Redirecting to login...');
+    const newUserId = `user-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+    let userCreatedOnServer = false;
 
-    setTimeout(() => {
-      navigate('/login');
-    }, 1500);
+    try {
+      const serverMatches = await apiGet(`/users?email=${encodeURIComponent(normalizedEmail)}`);
+      if (Array.isArray(serverMatches) && serverMatches.length > 0) {
+        setError('An account with this email already exists on the server. Please log in instead.');
+        setIsSubmitting(false);
+        return;
+      }
+
+      await apiPost('/users', {
+        id: newUserId,
+        name: trimmedName,
+        email: normalizedEmail
+      });
+      userCreatedOnServer = true;
+
+      const existingCategories = await getUserRecords('taskCategories', newUserId);
+      const existingNames = new Set(
+        existingCategories.map((c) => (c.name || '').trim().toLowerCase())
+      );
+
+      for (let i = 0; i < DEFAULT_DEMO_CATEGORIES.length; i += 1) {
+        const catName = DEFAULT_DEMO_CATEGORIES[i];
+        if (!existingNames.has(catName.toLowerCase())) {
+          await apiPost('/taskCategories', {
+            id: `cat-${newUserId}-${i + 1}`,
+            name: catName,
+            userId: newUserId
+          });
+          existingNames.add(catName.toLowerCase());
+        }
+      }
+
+      const newUser = {
+        id: newUserId,
+        name: trimmedName,
+        email: normalizedEmail,
+        password
+      };
+
+      const updatedUsers = [...existingUsers, newUser];
+      localStorage.setItem('lifepilot_users', JSON.stringify(updatedUsers));
+
+      setSuccess('Account created successfully! Redirecting to login...');
+
+      setTimeout(() => {
+        navigate('/login');
+      }, 1500);
+    } catch (err) {
+      if (userCreatedOnServer) {
+        try {
+          await apiDelete(`/users/${encodeURIComponent(newUserId)}`);
+        } catch {
+          void null;
+        }
+      }
+      setError(
+        err.message ||
+          'Unable to initialize your account on JSON Server. Please make sure the server is running.'
+      );
+      setIsSubmitting(false);
+    }
   };
 
   return (
