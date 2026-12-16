@@ -467,7 +467,31 @@
 }
 
 @media (max-width: 640px) {
+  .pdf-modal-overlay {
+    padding: 10px;
+  }
+
+  .pdf-modal-header,
+  .pdf-modal-body,
+  .pdf-modal-footer {
+    padding: 16px 14px;
+  }
+
   .pdf-fields-grid {
     grid-template-columns: 1fr;
+  }
+
+  .pdf-file-chip {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 8px;
+  }
+
+  .pdf-file-info {
+    max-width: 100%;
+  }
+
+  .pdf-modal-footer {
+    flex-wrap: wrap;
   }
 }
