@@ -1,10 +1,5 @@
 import ReminderCard from './ReminderCard';
 
-/**
- * ReminderList component renders a collection of reminders using map().
- * Props:
- *  - reminders: Array of reminder objects
- */
 function ReminderList({ reminders, onToggleReminder, onDeleteReminder }) {
   if (!reminders || reminders.length === 0) {
     return (
