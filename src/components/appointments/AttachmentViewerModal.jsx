@@ -1,5 +1,6 @@
 
 import { useEffect } from 'react';
+import { resolveAttachmentDataUrl } from '../../services/api';
 import './AttachmentViewerModal.css';
 
 export default function AttachmentViewerModal({
@@ -21,15 +22,16 @@ export default function AttachmentViewerModal({
 
   const isImage = attachment.type?.startsWith('image/') || /\.(jpe?g|png|webp|gif)$/i.test(attachment.name || '');
   const isPdf = attachment.type === 'application/pdf' || /\.pdf$/i.test(attachment.name || '');
+  const attachmentUrl = resolveAttachmentDataUrl(attachment);
 
   const handleOpenInNewTab = () => {
-    if (attachment.dataUrl) {
+    if (attachmentUrl) {
       const win = window.open();
       if (win) {
         if (isImage) {
-          win.document.write(`<img src="${attachment.dataUrl}" style="max-width: 100%; height: auto; display: block; margin: 20px auto;" />`);
+          win.document.write(`<img src="${attachmentUrl}" style="max-width: 100%; height: auto; display: block; margin: 20px auto;" />`);
         } else {
-          win.location.href = attachment.dataUrl;
+          win.location.href = attachmentUrl;
         }
       }
     }
@@ -65,18 +67,18 @@ export default function AttachmentViewerModal({
         </div>
 
         <div className="attachment-modal-body">
-          {isImage && attachment.dataUrl ? (
+          {isImage && attachmentUrl ? (
             <div className="attachment-image-container">
               <img
-                src={attachment.dataUrl}
+                src={attachmentUrl}
                 alt={attachment.name || 'Appointment document preview'}
                 className="attachment-preview-img"
               />
             </div>
-          ) : isPdf && attachment.dataUrl ? (
+          ) : isPdf && attachmentUrl ? (
             <div className="attachment-pdf-container">
               <iframe
-                src={attachment.dataUrl}
+                src={attachmentUrl}
                 title={attachment.name || 'PDF Preview'}
                 className="attachment-pdf-frame"
               />
@@ -99,7 +101,7 @@ export default function AttachmentViewerModal({
             {attachment.size && <span>• {formatFileSize(attachment.size)}</span>}
           </div>
           <div className="attachment-footer-actions">
-            {attachment.dataUrl && (
+            {attachmentUrl && (
               <button
                 type="button"
                 className="btn-secondary"

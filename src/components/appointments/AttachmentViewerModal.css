@@ -184,3 +184,18 @@
   align-items: center;
   gap: 8px;
 }
+
+@media (max-width: 640px) {
+  .attachment-modal-overlay {
+    padding: 10px;
+  }
+
+  .attachment-modal-header,
+  .attachment-modal-footer {
+    padding: 14px;
+  }
+
+  .attachment-info-pill {
+    max-width: 100%;
+  }
+}
