@@ -473,7 +473,20 @@
 }
 
 @media (max-width: 640px) {
+  .smart-appt-overlay {
+    padding: 10px;
+  }
+
+  .smart-appt-header,
+  .smart-appt-body {
+    padding: 16px 14px;
+  }
+
   .smart-appt-form-grid {
     grid-template-columns: 1fr;
+  }
+
+  .smart-appt-footer {
+    flex-wrap: wrap;
   }
 }

@@ -1,5 +1,15 @@
 
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { useDispatch } from 'react-redux';
+import { addTask } from '../../redux/tasksSlice.js';
+import {
+  getCurrentUser,
+  getUserRecords,
+  createUserRecord,
+  prepareAttachmentForServer,
+  getActiveSessionId,
+  isSameActiveSession
+} from '../../services/api.js';
 import { extractTextFromPdf } from '../../utils/pdfExtractor.js';
 import {
   APPOINTMENT_CATEGORIES,
@@ -14,32 +24,55 @@ import './SmartAppointmentModal.css';
 export default function SmartAppointmentModal({
   isOpen,
   onClose,
-  onCreateAppointment
+  onCreateAppointment,
+  availableVehicles: propVehicles,
+  availableWarranties: propWarranties
 }) {
+  const dispatch = useDispatch();
   const [file, setFile] = useState(null);
   const [filePreviewUrl, setFilePreviewUrl] = useState('');
   const [isDragging, setIsDragging] = useState(false);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
   const [analysisMode, setAnalysisMode] = useState('');
   const [analysisError, setAnalysisError] = useState('');
 
-  const [availableVehicles] = useState(() => {
-    try {
-      const storedVehicles = JSON.parse(localStorage.getItem('lifeadmin_vehicles') || '[]');
-      return Array.isArray(storedVehicles) ? storedVehicles : [];
-    } catch {
-      return [];
-    }
-  });
+  const [localVehicles, setLocalVehicles] = useState([]);
+  const [localWarranties, setLocalWarranties] = useState([]);
 
-  const [availableWarranties] = useState(() => {
-    try {
-      const storedWarranties = JSON.parse(localStorage.getItem('lifeadmin_warranties') || '[]');
-      return Array.isArray(storedWarranties) ? storedWarranties : [];
-    } catch {
-      return [];
+  const availableVehicles = Array.isArray(propVehicles) ? propVehicles : localVehicles;
+  const availableWarranties = Array.isArray(propWarranties) ? propWarranties : localWarranties;
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const currentUser = getCurrentUser();
+    if (!currentUser?.id) return;
+    let ignore = false;
+
+    if (!Array.isArray(propVehicles)) {
+      getUserRecords('vehicles', currentUser.id)
+        .then((data) => {
+          if (!ignore) setLocalVehicles(data);
+        })
+        .catch(() => {
+          void null;
+        });
     }
-  });
+
+    if (!Array.isArray(propWarranties)) {
+      getUserRecords('warranties', currentUser.id)
+        .then((data) => {
+          if (!ignore) setLocalWarranties(data);
+        })
+        .catch(() => {
+          void null;
+        });
+    }
+
+    return () => {
+      ignore = true;
+    };
+  }, [isOpen, propVehicles, propWarranties]);
 
   const [reviewForm, setReviewForm] = useState({
     title: '',
@@ -350,17 +383,24 @@ export default function SmartAppointmentModal({
     return errors;
   };
 
-  const handleCreateAppointment = (e) => {
+  const handleCreateAppointment = async (e) => {
     e.preventDefault();
+    if (isSaving) return;
     const errors = validateForm();
     if (Object.keys(errors).length > 0) {
       setFormErrors(errors);
       return;
     }
 
+    const currentUser = getCurrentUser();
+    if (!currentUser?.id) {
+      setAnalysisError('Authentication required. Please log in again.');
+      return;
+    }
+
     const apptId = Date.now();
 
-    const attachmentObj = file ? {
+    const rawAttachmentObj = file ? {
       name: file.name,
       type: file.type || 'application/pdf',
       size: file.size || 0,
@@ -371,6 +411,10 @@ export default function SmartAppointmentModal({
       appointmentId: apptId,
       appointmentTitle: reviewForm.title
     } : null;
+
+    const attachmentObj = rawAttachmentObj
+      ? prepareAttachmentForServer(rawAttachmentObj, `appt-${apptId}`)
+      : null;
 
     const tasksToCreate = [];
     if (reviewForm.category === 'Vehicle Service' && reviewForm.createPrepTask1) {
@@ -435,65 +479,6 @@ export default function SmartAppointmentModal({
       });
     }
 
-    if (tasksToCreate.length > 0) {
-      try {
-        const storedTasks = JSON.parse(localStorage.getItem('tasks') || '[]');
-        const updatedTasks = [...storedTasks, ...tasksToCreate];
-        localStorage.setItem('tasks', JSON.stringify(updatedTasks));
-      } catch (taskErr) {
-        console.warn('Could not save preparation task:', taskErr);
-      }
-    }
-
-    if (reviewForm.createReminder && reviewForm.date) {
-      try {
-        const storedReminders = JSON.parse(localStorage.getItem('lifeadmin_reminders') || '[]');
-        const newReminder = {
-          id: `rem-${Date.now()}`,
-          title: `${reviewForm.title} (${reviewForm.category})`,
-          date: reviewForm.date,
-          category: 'Appointments',
-          priority: reviewForm.reminderPriority || 'Medium',
-          completed: false,
-          isSample: false,
-          linkedModule: 'Appointments',
-          linkedId: apptId
-        };
-        const updatedReminders = [newReminder, ...storedReminders];
-        localStorage.setItem('lifeadmin_reminders', JSON.stringify(updatedReminders));
-      } catch (remErr) {
-        console.warn('Could not save linked reminder:', remErr);
-      }
-    }
-
-    if (reviewForm.saveToDocumentLibrary && attachmentObj) {
-      try {
-        const storedDocs = JSON.parse(localStorage.getItem('lifeadmin_documents') || '[]');
-        const docExists = storedDocs.some(d => d.name === file.name || d.linkedAppointmentId === apptId);
-        if (!docExists) {
-          const newDoc = {
-            id: `doc-appt-${apptId}`,
-            name: `${reviewForm.title} (${file.name})`,
-            type: reviewForm.category === 'Medical' ? 'Medical' : reviewForm.category === 'Vehicle Service' ? 'Vehicle' : 'Other',
-            documentNumber: reviewForm.referenceNumber || '',
-            issueDate: reviewForm.date,
-            expiryDate: reviewForm.date,
-            notes: `Attached document from appointment: ${reviewForm.title}. Provider: ${reviewForm.provider || 'N/A'}.`,
-            fileAttachment: filePreviewUrl ? {
-              fileName: file.name,
-              fileSize: file.size,
-              fileType: file.type,
-              dataUrl: filePreviewUrl
-            } : null,
-            linkedAppointmentId: apptId
-          };
-          localStorage.setItem('lifeadmin_documents', JSON.stringify([newDoc, ...storedDocs]));
-        }
-      } catch (docErr) {
-        console.warn('Could not register document in Documents library:', docErr);
-      }
-    }
-
     const newAppointment = {
       id: apptId,
       title: reviewForm.title.trim(),
@@ -517,11 +502,117 @@ export default function SmartAppointmentModal({
       }
     };
 
-    if (onCreateAppointment) {
-      onCreateAppointment(newAppointment);
-    }
+    const sessionUserId = currentUser.id;
+    const sessionId = getActiveSessionId();
+    setIsSaving(true);
+    setAnalysisError('');
+    const linkedWarnings = [];
 
-    handleModalClose();
+    try {
+      for (let i = 0; i < tasksToCreate.length; i += 1) {
+        if (!isSameActiveSession(sessionUserId, sessionId)) {
+          return;
+        }
+        try {
+          const nowIso = new Date().toISOString();
+          const taskPayload = {
+            ...tasksToCreate[i],
+            createdAt: tasksToCreate[i].createdAt || nowIso,
+            completedAt: tasksToCreate[i].completed ? tasksToCreate[i].completedAt || nowIso : null
+          };
+          const savedTask = await createUserRecord('tasks', taskPayload, sessionUserId);
+          if (!isSameActiveSession(sessionUserId, sessionId)) {
+            return;
+          }
+          dispatch(addTask(savedTask));
+        } catch {
+          if (!isSameActiveSession(sessionUserId, sessionId)) {
+            return;
+          }
+          linkedWarnings.push('preparation task');
+        }
+      }
+
+      let savedLinkedReminder = null;
+      if (reviewForm.createReminder && reviewForm.date) {
+        if (!isSameActiveSession(sessionUserId, sessionId)) {
+          return;
+        }
+        try {
+          const newReminder = {
+            id: `rem-${Date.now()}`,
+            title: `${reviewForm.title} (${reviewForm.category})`,
+            date: reviewForm.date,
+            category: 'Appointments',
+            priority: reviewForm.reminderPriority || 'Medium',
+            completed: false,
+            isSample: false,
+            linkedModule: 'Appointments',
+            linkedId: apptId
+          };
+          savedLinkedReminder = await createUserRecord('reminders', newReminder, sessionUserId);
+        } catch {
+          if (!isSameActiveSession(sessionUserId, sessionId)) {
+            return;
+          }
+          linkedWarnings.push('linked reminder');
+        }
+      }
+
+      if (reviewForm.saveToDocumentLibrary && attachmentObj) {
+        if (!isSameActiveSession(sessionUserId, sessionId)) {
+          return;
+        }
+        try {
+          const storedDocs = await getUserRecords('documents', sessionUserId);
+          if (!isSameActiveSession(sessionUserId, sessionId)) {
+            return;
+          }
+          const docExists = storedDocs.some(
+            (d) => d.name === file.name || d.linkedAppointmentId === apptId
+          );
+          if (!docExists) {
+            const newDoc = {
+              id: `doc-appt-${apptId}`,
+              name: `${reviewForm.title} (${file.name})`,
+              type: reviewForm.category === 'Medical' ? 'Medical' : reviewForm.category === 'Vehicle Service' ? 'Vehicle' : 'Other',
+              documentNumber: reviewForm.referenceNumber || '',
+              issueDate: reviewForm.date,
+              expiryDate: reviewForm.date,
+              notes: `Attached document from appointment: ${reviewForm.title}. Provider: ${reviewForm.provider || 'N/A'}.`,
+              fileAttachment: attachmentObj,
+              linkedAppointmentId: apptId
+            };
+            await createUserRecord('documents', newDoc, sessionUserId);
+          }
+        } catch {
+          if (!isSameActiveSession(sessionUserId, sessionId)) {
+            return;
+          }
+          linkedWarnings.push('document library entry');
+        }
+      }
+
+      if (!isSameActiveSession(sessionUserId, sessionId)) {
+        return;
+      }
+
+      if (onCreateAppointment) {
+        await onCreateAppointment(newAppointment, linkedWarnings, savedLinkedReminder);
+      }
+
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        handleModalClose();
+      }
+    } catch (err) {
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        setAnalysisError(err.message || 'Unable to save appointment to JSON Server.');
+      }
+    } finally {
+      if (isSameActiveSession(sessionUserId, sessionId)) {
+        setIsSaving(false);
+      }
+    }
   };
 
   if (!isOpen) return null;
@@ -1041,14 +1132,16 @@ export default function SmartAppointmentModal({
                   type="button"
                   className="btn-secondary"
                   onClick={handleModalClose}
+                  disabled={isSaving}
                 >
                   Cancel
                 </button>
                 <button
                   type="submit"
                   className="btn-primary"
+                  disabled={isSaving}
                 >
-                  Create Appointment
+                  {isSaving ? 'Creating...' : 'Create Appointment'}
                 </button>
               </div>
             </form>
