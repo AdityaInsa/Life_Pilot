@@ -1,5 +1,5 @@
 /**
- * extractionService.js — Client-side document upload & text extraction service
+ * extractionService.js â€” Client-side document upload & text extraction service
  *
  * Communicates with the backend /api/extract endpoint via multipart/form-data.
  * Provides fallback client-side text decoding if running in standalone static environments.
@@ -18,7 +18,7 @@
 
 import { extractTextFromPdf } from '../utils/pdfExtractor.js';
 
-export const EXTRACTION_ENDPOINT = '/api/extract';
+export const EXTRACTION_ENDPOINT = (import.meta.env.VITE_PROXY_BASE_URL || '') + '/api/extract';
 export const MAX_FILE_SIZE_BYTES = 15 * 1024 * 1024; // 15 MB
 export const SUPPORTED_EXTENSIONS = ['.pdf', '.docx', '.txt', '.md'];
 

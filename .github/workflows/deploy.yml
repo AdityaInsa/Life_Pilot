@@ -1,9 +1,9 @@
-name: Deploy LifePilot to GitHub Pages
+﻿name: Deploy LifePilot to GitHub Pages
 
 on:
   push:
     branches:
-      - integration/phase1
+      - main
   workflow_dispatch:
 
 permissions:
@@ -12,23 +12,23 @@ permissions:
   id-token: write
 
 concurrency:
-  group: 'pages'
+  group: pages
   cancel-in-progress: false
 
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout integration/phase1
+      - name: Checkout main
         uses: actions/checkout@v4
         with:
-          ref: integration/phase1
+          ref: main
 
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: 20
-          cache: 'npm'
+          node-version: 22
+          cache: npm
 
       - name: Setup Pages
         uses: actions/configure-pages@v5
@@ -38,8 +38,11 @@ jobs:
 
       - name: Build with Vite
         run: npm run build
+        env:
+          VITE_API_BASE_URL: https://json-server-production-78cb1fda.up.railway.app
+          VITE_PROXY_BASE_URL: https://json-server-production-78cb1fda.up.railway.app
 
-      - name: SPA fallback for GitHub Pages
+      - name: SPA fallback
         run: cp dist/index.html dist/404.html
 
       - name: Upload artifact

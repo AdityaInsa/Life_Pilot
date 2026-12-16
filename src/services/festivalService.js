@@ -1,5 +1,5 @@
 /**
- * festivalService.js — Calendarific Public Holiday & Festival Integration for LifeAdmin
+ * festivalService.js â€” Calendarific Public Holiday & Festival Integration for LifeAdmin
  *
  * Integrates with Calendarific API v2 (https://calendarific.com/api-documentation)
  * Features:
@@ -13,7 +13,7 @@
 
 export const CALENDARIFIC_CACHE_PREFIX = 'lifeadmin_calendarific_holidays_';
 export const CALENDARIFIC_CACHE_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 days
-export const CALENDARIFIC_PROXY_ENDPOINT = '/api/calendarific';
+export const CALENDARIFIC_PROXY_ENDPOINT = (import.meta.env.VITE_PROXY_BASE_URL || '') + '/api/calendarific';
 export const CALENDARIFIC_ATTRIBUTION_TEXT = 'Powered by Calendarific';
 
 // In-memory cache for ultra-fast tab / month switching within the same session
