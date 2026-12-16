@@ -454,7 +454,22 @@
 
 @media (max-width: 480px) {
   .welcome-header-inner {
-    padding: 0 20px;
+    padding: 0 14px;
+    gap: 8px;
+  }
+
+  .welcome-btn-login {
+    padding: 6px 10px;
+    font-size: 12.5px;
+  }
+
+  .welcome-btn-nav {
+    padding: 7px 12px;
+    font-size: 12.5px;
+  }
+
+  .welcome-main {
+    padding: 24px 16px;
   }
 
   .welcome-heading {
@@ -469,6 +484,20 @@
   .welcome-features-summary {
     flex-direction: column;
     align-items: flex-start;
+  }
+
+  .welcome-art-card {
+    padding: 18px 16px;
+  }
+
+  .welcome-art-row {
+    flex-wrap: wrap;
+  }
+
+  .welcome-footer-compact {
+    height: auto;
+    min-height: 40px;
+    padding: 10px 16px;
   }
 }
 
